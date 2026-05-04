@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>页面未找到 - 交易系统管理后台</title>
+    <script src="{{ url_for('static', filename='js/tailwindcss.js') }}"></script>
+    <link href="{{ url_for('static', filename='css/font-awesome.all.min.css') }}" rel="stylesheet">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg flex items-center justify-center">
+    <div class="container mx-auto px-4">
+        <div class="max-w-md mx-auto text-center">
+            <!-- 错误图标 -->
+            <div class="mb-8">
+                <div class="w-32 h-32 mx-auto glass-effect rounded-full flex items-center justify-center">
+                    <i class="fas fa-exclamation-triangle text-white text-5xl"></i>
+                </div>
+            </div>
+
+            <!-- 错误信息 -->
+            <div class="glass-effect rounded-2xl p-8 mb-8">
+                <h1 class="text-4xl font-bold text-white mb-4">404</h1>
+                <h2 class="text-2xl font-semibold text-white mb-4">页面未找到</h2>
+                <p class="text-gray-200 mb-6">
+                    抱歉，您访问的页面不存在或已被移动。
+                    <br>
+                    请检查URL是否正确，或返回管理后台首页。
+                </p>
+                
+                <!-- 错误详情（仅在调试模式下显示） -->
+                {% if config.DEBUG %}
+                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 text-left">
+                    <p class="text-sm">
+                        <strong>错误路径:</strong> {{ request.path }}<br>
+                        <strong>错误时间:</strong> {{ now.strftime('%Y-%m-%d %H:%M:%S') }}
+                    </p>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <a href="{{ url_for('admin_dashboard') }}" 
+                   class="btn btn-primary btn-lg flex items-center justify-center gap-2">
+                    <i class="fas fa-home"></i>
+                    返回管理首页
+                </a>
+                <button onclick="history.back()" 
+                        class="btn btn-outline btn-lg text-white border-white hover:bg-base-100 hover:text-purple-600 flex items-center justify-center gap-2">
+                    <i class="fas fa-arrow-left"></i>
+                    返回上一页
+                </button>
+            </div>
+
+            <!-- 技术支持信息 -->
+            <div class="mt-8 text-center">
+                <p class="text-gray-300 text-sm">
+                    如果问题持续存在，请联系技术支持
+                    <br>
+                    <a href="mailto:support@tradingsystem.com" class="text-white hover:underline">
+                        support@tradingsystem.com
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- DaisyUI CDN -->
+    <link href="{{ url_for('static', filename='css/daisyui.full.min.css') }}" rel="stylesheet">
+    
+    <script>
+        // 添加一些交互效果
+        document.addEventListener('DOMContentLoaded', function() {
+            // 添加按钮悬停效果
+            const buttons = document.querySelectorAll('button, a.btn');
+            buttons.forEach(btn => {
+                btn.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateY(-2px)';
+                    this.style.transition = 'all 0.2s ease';
+                });
+                btn.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateY(0)';
+                });
+            });
+
+            // 添加页面加载动画
+            const mainContent = document.querySelector('.max-w-md');
+            mainContent.style.opacity = '0';
+            mainContent.style.transform = 'translateY(20px)';
+            mainContent.style.transition = 'all 0.5s ease';
+
+            setTimeout(() => {
+                mainContent.style.opacity = '1';
+                mainContent.style.transform = 'translateY(0)';
+            }, 100);
+        });
+    </script>
+</body>
+</html>

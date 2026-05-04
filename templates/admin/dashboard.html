@@ -1,0 +1,513 @@
+{% extends "admin/base.html" %}
+
+{% block title %}后台管理{% endblock %}
+
+{% block content %}
+<div class="flex flex-col">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-base-content">后台管理面板</h1>
+            <p class="text-base-content/70 mt-2">管理系统用户、策略和交易</p>
+        </div>
+        <div class="flex gap-2">
+        {% if health_status %}
+        <div class="badge badge-{{ 'success' if health_status.overall_status == 'healthy' else 'warning' if health_status.overall_status == 'warning' else 'error' }} badge-lg cursor-pointer" onclick="window.location.href='{{ url_for('admin_monitoring') }}'">
+            <i class="fas fa-heartbeat mr-2"></i>
+            {{ '系统正常' if health_status.overall_status == 'healthy' else '系统警告' if health_status.overall_status == 'warning' else '系统异常' }}
+        </div>
+        {% endif %}
+        <div class="badge badge-primary badge-lg">
+                <i class="fas fa-clock mr-2"></i>
+                {{ current_time }}
+            </div>
+        </div>
+    </div>
+    
+    <!-- 系统统计 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <div class="card bg-base-100 border border-blue-500/20 shadow-sm hover:shadow-lg transition-all duration-300 group overflow-hidden">
+            <div class="card-body relative z-10">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-sm font-medium text-base-content/50 uppercase tracking-wider">用户总数</h2>
+                        <div class="text-3xl font-bold text-base-content mt-2">{{ total_users }}</div>
+                    </div>
+                    <div class="p-3 rounded-full bg-blue-500/10 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                        <i class="fas fa-users text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-base-content/50">
+                    <span class="text-green-500 font-medium flex items-center">
+                        <i class="fas fa-arrow-up mr-1"></i> 12%
+                    </span>
+                    <span class="ml-2">较上月</span>
+                </div>
+            </div>
+            <div class="absolute -right-6 -bottom-6 text-9xl text-blue-500/5 opacity-50 group-hover:scale-110 transition-transform duration-500 z-0">
+                <i class="fas fa-users"></i>
+            </div>
+        </div>
+        
+        <div class="card bg-base-100 border border-green-500/20 shadow-sm hover:shadow-lg transition-all duration-300 group overflow-hidden">
+            <div class="card-body relative z-10">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-sm font-medium text-base-content/50 uppercase tracking-wider">策略总数</h2>
+                        <div class="text-3xl font-bold text-base-content mt-2">{{ total_strategies }}</div>
+                    </div>
+                    <div class="p-3 rounded-full bg-green-500/10 text-green-600 group-hover:bg-green-600 group-hover:text-white transition-colors">
+                        <i class="fas fa-cogs text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-base-content/50">
+                    <span class="text-green-500 font-medium flex items-center">
+                        <i class="fas fa-arrow-up mr-1"></i> 5%
+                    </span>
+                    <span class="ml-2">活跃策略</span>
+                </div>
+            </div>
+            <div class="absolute -right-6 -bottom-6 text-9xl text-green-500/5 opacity-50 group-hover:scale-110 transition-transform duration-500 z-0">
+                <i class="fas fa-cogs"></i>
+            </div>
+        </div>
+        
+        <div class="card bg-base-100 border border-purple-500/20 shadow-sm hover:shadow-lg transition-all duration-300 group overflow-hidden">
+            <div class="card-body relative z-10">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-sm font-medium text-base-content/50 uppercase tracking-wider">交易总数</h2>
+                        <div class="text-3xl font-bold text-base-content mt-2">{{ total_trades }}</div>
+                    </div>
+                    <div class="p-3 rounded-full bg-purple-500/10 text-purple-600 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+                        <i class="fas fa-exchange-alt text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-base-content/50">
+                    <span class="text-blue-500 font-medium flex items-center">
+                        <i class="fas fa-minus mr-1"></i> 0%
+                    </span>
+                    <span class="ml-2">保持稳定</span>
+                </div>
+            </div>
+            <div class="absolute -right-6 -bottom-6 text-9xl text-purple-500/5 opacity-50 group-hover:scale-110 transition-transform duration-500 z-0">
+                <i class="fas fa-exchange-alt"></i>
+            </div>
+        </div>
+        
+        <div class="card bg-base-100 border border-amber-500/20 shadow-sm hover:shadow-lg transition-all duration-300 group overflow-hidden">
+            <div class="card-body relative z-10">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-sm font-medium text-base-content/50 uppercase tracking-wider">今日交易</h2>
+                        <div class="text-3xl font-bold text-base-content mt-2">{{ today_trades }}</div>
+                    </div>
+                    <div class="p-3 rounded-full bg-amber-500/10 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                        <i class="fas fa-chart-line text-xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 flex items-center text-sm text-base-content/50">
+                    <span class="text-green-500 font-medium flex items-center">
+                        <i class="fas fa-arrow-up mr-1"></i> {{ today_trades }}
+                    </span>
+                    <span class="ml-2">今日新增</span>
+                </div>
+            </div>
+            <div class="absolute -right-6 -bottom-6 text-9xl text-amber-500/5 opacity-50 group-hover:scale-110 transition-transform duration-500 z-0">
+                <i class="fas fa-chart-line"></i>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 快捷导航 -->
+    <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+        <a href="{{ url_for('admin_dashboard') }}" class="card bg-base-100 border border-base-200 hover:border-primary hover:shadow-md transition-all cursor-pointer group">
+            <div class="card-body p-4 flex flex-row items-center justify-center gap-3">
+                <div class="p-2 bg-blue-500/10 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-colors text-blue-600">
+                    <i class="fas fa-users text-xl"></i>
+                </div>
+                <span class="font-medium text-base-content group-hover:text-primary">用户管理</span>
+            </div>
+        </a>
+        <a href="{{ url_for('admin_strategies') }}" class="card bg-base-100 border border-base-200 hover:border-secondary hover:shadow-md transition-all cursor-pointer group">
+            <div class="card-body p-4 flex flex-row items-center justify-center gap-3">
+                <div class="p-2 bg-pink-500/10 rounded-lg group-hover:bg-pink-600 group-hover:text-white transition-colors text-pink-600">
+                    <i class="fas fa-cogs text-xl"></i>
+                </div>
+                <span class="font-medium text-base-content group-hover:text-secondary">策略管理</span>
+            </div>
+        </a>
+        <a href="{{ url_for('admin_strategy_types') }}" class="card bg-base-100 border border-base-200 hover:border-accent hover:shadow-md transition-all cursor-pointer group">
+            <div class="card-body p-4 flex flex-row items-center justify-center gap-3">
+                <div class="p-2 bg-teal-500/10 rounded-lg group-hover:bg-teal-600 group-hover:text-white transition-colors text-teal-600">
+                    <i class="fas fa-tags text-xl"></i>
+                </div>
+                <span class="font-medium text-base-content group-hover:text-accent">策略类型</span>
+            </div>
+        </a>
+        <a href="{{ url_for('admin_trades') }}" class="card bg-base-100 border border-base-200 hover:border-info hover:shadow-md transition-all cursor-pointer group">
+            <div class="card-body p-4 flex flex-row items-center justify-center gap-3">
+                <div class="p-2 bg-cyan-500/10 rounded-lg group-hover:bg-cyan-600 group-hover:text-white transition-colors text-cyan-600">
+                    <i class="fas fa-history text-xl"></i>
+                </div>
+                <span class="font-medium text-base-content group-hover:text-info">交易记录</span>
+            </div>
+        </a>
+        <a href="{{ url_for('admin_ai_settings') }}" class="card bg-base-100 border border-base-200 hover:border-warning hover:shadow-md transition-all cursor-pointer group">
+            <div class="card-body p-4 flex flex-row items-center justify-center gap-3">
+                <div class="p-2 bg-yellow-500/10 rounded-lg group-hover:bg-yellow-600 group-hover:text-white transition-colors text-yellow-600">
+                    <i class="fas fa-robot text-xl"></i>
+                </div>
+                <span class="font-medium text-base-content group-hover:text-warning">AI设置</span>
+            </div>
+        </a>
+    </div>
+    
+    <!-- 添加用户表单 -->
+    <div class="card bg-base-100 shadow-sm hover:shadow-md transition-shadow mb-8 border border-base-200">
+        <div class="card-body">
+            <h2 class="card-title text-lg flex items-center gap-2 mb-4 border-b pb-4 border-base-200">
+                <div class="p-2 bg-blue-500/10 text-blue-600 rounded-lg">
+                    <i class="fas fa-user-plus"></i>
+                </div>
+                添加新用户
+            </h2>
+            <form id="addUserForm" method="POST" action="{{ url_for('admin_add_user') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text font-medium text-base-content">用户名</span>
+                        </label>
+                        <input type="text" id="username" name="username" class="input input-bordered focus:input-primary w-full bg-base-200 focus:bg-base-100 transition-colors" required maxlength="50" placeholder="请输入用户名">
+                        <label class="label">
+                            <span class="label-text-alt text-base-content/50">3-50个字符</span>
+                        </label>
+                    </div>
+                    
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text font-medium text-base-content">邮箱</span>
+                        </label>
+                        <input type="email" id="email" name="email" class="input input-bordered focus:input-primary w-full bg-base-200 focus:bg-base-100 transition-colors" required maxlength="100" placeholder="请输入邮箱地址">
+                        <label class="label">
+                            <span class="label-text-alt text-base-content/50">有效的邮箱地址</span>
+                        </label>
+                    </div>
+                    
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text font-medium text-base-content">密码</span>
+                        </label>
+                        <input type="password" id="password" name="password" class="input input-bordered focus:input-primary w-full bg-base-200 focus:bg-base-100 transition-colors" required minlength="6" maxlength="100" placeholder="请输入密码">
+                        <label class="label">
+                            <span class="label-text-alt text-base-content/50">至少6个字符</span>
+                        </label>
+                    </div>
+                    
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text font-medium text-base-content">确认密码</span>
+                        </label>
+                        <input type="password" id="confirm_password" name="confirm_password" class="input input-bordered focus:input-primary w-full bg-base-200 focus:bg-base-100 transition-colors" required minlength="6" maxlength="100" placeholder="请再次输入密码">
+                    </div>
+
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text font-medium text-base-content">订阅时长(天)</span>
+                        </label>
+                        <input type="number" name="subscription_days" class="input input-bordered focus:input-primary w-full bg-base-200 focus:bg-base-100 transition-colors" min="0" placeholder="例如: 30">
+                        <label class="label">
+                            <span class="label-text-alt text-base-content/50">留空或0表示无订阅</span>
+                        </label>
+                    </div>
+                    
+                    <div class="form-control md:col-span-2">
+                        <label class="cursor-pointer label flex items-center justify-start p-4 border border-base-200 rounded-lg hover:bg-base-200 transition-colors">
+                            <input type="checkbox" name="is_admin" class="checkbox checkbox-primary">
+                            <span class="label-text ml-3 font-medium">设为管理员</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <div class="card-actions justify-end mt-8 pt-4 border-t border-base-200">
+                    <button type="reset" class="btn btn-ghost hover:bg-gray-100">
+                        <i class="fas fa-undo mr-2"></i>重置
+                    </button>
+                    <button type="submit" class="btn btn-primary shadow-lg shadow-blue-500/30">
+                        <i class="fas fa-plus-circle mr-2"></i>添加用户
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+    
+    <!-- 用户列表 -->
+    <div class="card bg-base-100 shadow-sm border border-base-200">
+        <div class="card-body p-0">
+            <div class="p-6 border-b border-base-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <h2 class="card-title text-lg flex items-center gap-2">
+                    <div class="p-2 bg-purple-100 text-purple-600 rounded-lg">
+                        <i class="fas fa-list"></i>
+                    </div>
+                    用户列表
+                </h2>
+                <div class="badge badge-ghost">
+                    共 {{ users|length }} 个用户
+                </div>
+            </div>
+            {% if users %}
+            <div class="overflow-x-auto">
+                <table class="table table-zebra w-full">
+                    <thead class="bg-base-200 text-base-content/50 uppercase text-xs font-semibold">
+                        <tr>
+                            <th class="py-4 pl-6">ID</th>
+                            <th class="py-4">用户名</th>
+                            <th class="py-4">邮箱</th>
+                            <th class="py-4">角色</th>
+                            <th class="py-4">创建时间</th>
+                            <th class="py-4">状态</th>
+                            <th class="py-4 pr-6 text-right">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="text-sm">
+                        {% for user in users %}
+                        <tr class="hover:bg-base-200 transition-colors">
+                            <td class="pl-6 font-mono text-gray-400">#{{ user.id }}</td>
+                            <td class="font-medium text-base-content">
+                                <div class="flex items-center gap-3">
+                                    <div class="avatar placeholder">
+                                        <div class="bg-neutral-focus text-neutral-content rounded-full w-8">
+                                            <span class="text-xs">{{ user.username[0] | upper }}</span>
+                                        </div>
+                                    </div>
+                                    {{ user.username }}
+                                </div>
+                            </td>
+                            <td class="text-base-content/50">{{ user.email }}</td>
+                            <td>
+                                <span class="badge {{ 'badge-primary' if user.is_admin else 'badge-ghost' }} badge-sm">
+                                    {{ '管理员' if user.is_admin else '普通用户' }}
+                                </span>
+                            </td>
+                            <td class="text-base-content/50">{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>
+                                <span class="badge {{ 'badge-success' if user.is_active else 'badge-error' }} badge-sm gap-1">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-base-100"></span>
+                                    {{ '激活' if user.is_active else '禁用' }}
+                                </span>
+                            </td>
+                            <td class="pr-6 text-right">
+                                <div class="join">
+                                    {% if user.id != current_user.id %}
+                                    <a href="{{ url_for('admin_edit_user', user_id=user.id) }}" 
+                                       class="btn btn-ghost btn-xs join-item tooltip" data-tip="编辑">
+                                        <i class="fas fa-edit text-blue-500"></i>
+                                    </a>
+                                    <button onclick="showDeleteModal('{{ user.id }}')" 
+                                       class="btn btn-ghost btn-xs join-item tooltip" data-tip="删除">
+                                        <i class="fas fa-trash text-red-500"></i>
+                                    </button>
+                                    {% else %}
+                                    <a href="{{ url_for('admin_edit_user', user_id=user.id) }}" 
+                                       class="btn btn-ghost btn-xs join-item tooltip" data-tip="编辑">
+                                        <i class="fas fa-edit text-blue-500"></i>
+                                    </a>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-12">
+                <div class="bg-base-200 rounded-full w-20 h-20 flex items-center justify-center mx-auto mb-4">
+                    <i class="fas fa-users-slash text-3xl text-gray-300"></i>
+                </div>
+                <h3 class="text-lg font-medium text-base-content">暂无用户</h3>
+                <p class="text-base-content/50">系统中还没有任何用户数据</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 删除确认模态框 -->
+<div id="deleteModal" class="modal">
+    <div class="modal-box">
+        <h3 class="font-bold text-lg flex items-center">
+            <i class="fas fa-exclamation-triangle text-yellow-500 mr-2"></i>
+            确认删除
+        </h3>
+        <p class="py-4">您确定要删除这个用户吗？此操作不可撤销。</p>
+        <div class="modal-action">
+            <button class="btn btn-outline" onclick="closeDeleteModal()">取消</button>
+            <button class="btn btn-error" id="confirmDeleteBtn">
+                <i class="fas fa-trash mr-2"></i>确认删除
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let userIdToDelete = null;
+    
+    // 显示删除确认模态框
+    function showDeleteModal(id) {
+        userIdToDelete = id;
+        document.getElementById('deleteModal').classList.add('modal-open');
+    }
+    
+    // 关闭删除确认模态框
+    function closeDeleteModal() {
+        document.getElementById('deleteModal').classList.remove('modal-open');
+        userIdToDelete = null;
+    }
+    
+    // 确认删除
+    document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+        if (!userIdToDelete) return;
+        
+        window.location.href = `/admin/users/delete/${userIdToDelete}`;
+    });
+    
+    // 表单验证和提交处理
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.getElementById('addUserForm');
+        
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // 获取表单数据
+            const username = document.getElementById('username').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const password = document.getElementById('password').value;
+            const confirmPassword = document.getElementById('confirm_password').value;
+            
+            // 基本验证
+            if (!username) {
+                showNotification('请输入用户名', 'error');
+                return false;
+            }
+            
+            if (username.length < 3) {
+                showNotification('用户名至少需要3个字符', 'error');
+                return false;
+            }
+            
+            if (!email) {
+                showNotification('请输入邮箱地址', 'error');
+                return false;
+            }
+            
+            if (email.length < 5 || !email.includes('@')) {
+                showNotification('请输入有效的邮箱地址', 'error');
+                return false;
+            }
+            
+            // 密码验证
+            if (!password) {
+                showNotification('请输入密码', 'error');
+                return false;
+            }
+            
+            if (password !== confirmPassword) {
+                showNotification('两次输入的密码不一致', 'error');
+                return false;
+            }
+            
+            if (password.length < 6) {
+                showNotification('密码至少需要6个字符', 'error');
+                return false;
+            }
+            
+            // 显示确认对话框
+            showConfirmDialog('确认添加用户', `您确定要添加用户 "${username}" 吗？`).then(function(confirmed) {
+                if (confirmed) {
+                    // 用户确认后提交表单
+                    form.removeEventListener('submit', arguments.callee); // 移除事件监听器
+                    form.submit(); // 提交表单
+                }
+            });
+        });
+    });
+    
+    // 显示确认对话框
+    function showConfirmDialog(title, message) {
+        return new Promise(function(resolve) {
+            // 创建确认对话框元素
+            const dialog = document.createElement('div');
+            dialog.className = 'modal modal-open';
+            dialog.innerHTML = `
+                <div class="modal-box">
+                    <h3 class="font-bold text-lg flex items-center">
+                        <i class="fas fa-question-circle text-blue-500 mr-2"></i>
+                        ${title}
+                    </h3>
+                    <p class="py-4">${message}</p>
+                    <div class="modal-action">
+                        <button class="btn btn-outline" id="cancelBtn">
+                            <i class="fas fa-times mr-2"></i>取消
+                        </button>
+                        <button class="btn btn-primary" id="confirmBtn">
+                            <i class="fas fa-check mr-2"></i>确认
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // 添加到页面
+            document.body.appendChild(dialog);
+            
+            // 获取按钮元素
+            const cancelBtn = dialog.querySelector('#cancelBtn');
+            const confirmBtn = dialog.querySelector('#confirmBtn');
+            
+            // 关闭对话框函数
+            function closeDialog() {
+                dialog.remove();
+                resolve(false);
+            }
+            
+            // 确认函数
+            function confirm() {
+                dialog.remove();
+                resolve(true);
+            }
+            
+            // 绑定事件
+            cancelBtn.addEventListener('click', closeDialog);
+            confirmBtn.addEventListener('click', confirm);
+            
+            // ESC键关闭对话框
+            document.addEventListener('keydown', function keyHandler(e) {
+                if (e.key === 'Escape') {
+                    closeDialog();
+                    document.removeEventListener('keydown', keyHandler);
+                }
+            });
+        });
+    }
+    
+    // 显示通知
+    function showNotification(message, type) {
+        // 创建通知元素
+        const toast = document.createElement('div');
+        toast.className = `toast toast-end z-50`;
+        toast.innerHTML = `
+            <div class="alert alert-${type === 'success' ? 'success' : 'error'}">
+                <span>${message}</span>
+            </div>
+        `;
+        
+        // 添加到页面
+        document.body.appendChild(toast);
+        
+        // 3秒后移除
+        setTimeout(() => {
+            toast.remove();
+        }, 3000);
+    }
+</script>
+{% endblock %}

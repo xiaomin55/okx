@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+
+{% block title %}用户注册{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-base-200 py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+    <div class="max-w-md w-full space-y-8">
+        <div class="card bg-base-100 shadow-xl rounded-2xl overflow-hidden">
+            <!-- Card header with gradient -->
+            <div class="bg-gradient-to-r from-blue-500 to-indigo-600 p-6 text-center">
+                <div class="mx-auto h-16 w-16 rounded-full bg-base-100/20 flex items-center justify-center backdrop-blur-sm">
+                    <i class="fas fa-user-plus text-white text-2xl"></i>
+                </div>
+                <h2 class="mt-4 text-2xl font-bold text-white">
+                    用户注册
+                </h2>
+                <p class="mt-2 text-blue-100">
+                    创建新的交易账户
+                </p>
+            </div>
+            
+            <div class="card-body p-8">
+                <div class="alert alert-info shadow-lg">
+                    <div class="flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="stroke-current flex-shrink-0 w-6 h-6">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <span class="ml-2">用户自助注册已关闭，请联系系统管理员添加用户账户。</span>
+                    </div>
+                </div>
+                
+                <div class="mt-8 text-center">
+                    <p class="text-base-content/70 mb-6">
+                        如需获取账户访问权限，请联系您的系统管理员。
+                    </p>
+                    
+                    <div class="bg-base-200 rounded-lg p-4 mb-6">
+                        <h3 class="font-semibold text-primary mb-2">管理员联系方式</h3>
+                        <p class="text-base-content/80 text-sm">
+                            <i class="fas fa-envelope mr-2"></i>admin@example.com
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="mt-6">
+                    <a href="{{ url_for('login') }}" class="btn btn-primary w-full py-3 text-lg font-semibold hover:shadow-lg transition-all duration-300">
+                        <i class="fas fa-sign-in-alt mr-2"></i>返回登录页面
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Security notice -->
+        <div class="text-center text-sm text-base-content/50 mt-6">
+            <i class="fas fa-lock text-primary mr-1"></i>
+            账户创建受企业安全策略保护
+        </div>
+    </div>
+</div>
+{% endblock %}

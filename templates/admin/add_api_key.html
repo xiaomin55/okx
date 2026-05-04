@@ -1,0 +1,121 @@
+{% extends "admin/base.html" %}
+
+{% block title %}添加API密钥 - 管理员后台{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-3xl font-bold text-base-content">添加API密钥</h1>
+        <a href="{{ url_for('admin_api_keys') }}" 
+           class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 transition-colors">
+            <i class="fas fa-arrow-left mr-2"></i>返回列表
+        </a>
+    </div>
+
+    <!-- 添加API密钥表单 -->
+    <div class="bg-base-100 rounded-lg shadow-md p-6">
+        <form method="POST" action="{{ url_for('admin_save_api_key') }}" class="space-y-6">
+            {{ csrf_token() }}
+            
+            <!-- 用户选择 -->
+            <div>
+                <label class="block text-sm font-medium text-base-content mb-2">选择用户 *</label>
+                <select name="user_id" required 
+                        class="w-full border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="">请选择用户</option>
+                    {% for user in users %}
+                    <option value="{{ user.id }}">{{ user.username }} ({{ user.email }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <!-- API密钥名称 -->
+            <div>
+                <label class="block text-sm font-medium text-base-content mb-2">API密钥名称 *</label>
+                <input type="text" name="name" required 
+                       placeholder="例如：OKX交易API"
+                       class="w-full border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <p class="text-sm text-base-content/50 mt-1">为这个API密钥设置一个易于识别的名称</p>
+            </div>
+
+            <!-- 交易所 (默认OKX) -->
+            <input type="hidden" name="exchange" value="OKX">
+            <div class="hidden">
+                <label class="block text-sm font-medium text-base-content mb-2">交易所</label>
+                <input type="text" value="OKX" disabled
+                       class="w-full border border-base-300 rounded-md px-3 py-2 bg-base-200 text-base-content/50">
+            </div>
+
+            <!-- API密钥 -->
+            <div>
+                <label class="block text-sm font-medium text-base-content mb-2">API密钥 *</label>
+                <input type="text" name="api_key" required 
+                       placeholder="输入API密钥"
+                       class="w-full border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                <p class="text-sm text-base-content/50 mt-1">从交易所API管理页面获取的API Key</p>
+            </div>
+
+            <!-- 密钥 -->
+            <div>
+                <label class="block text-sm font-medium text-base-content mb-2">密钥(Secret Key) *</label>
+                <input type="password" name="secret_key" required 
+                       placeholder="输入Secret Key"
+                       class="w-full border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 font-mono">
+                <p class="text-sm text-base-content/50 mt-1">从交易所API管理页面获取的Secret Key</p>
+            </div>
+
+            <!-- 密码短语 -->
+            <div id="passphrase-container">
+                <label class="block text-sm font-medium text-base-content mb-2">密码短语(Passphrase)</label>
+                <input type="password" name="passphrase" id="passphrase-input"
+                       placeholder="输入Passphrase（如交易所需要）"
+                       class="w-full border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                <p class="text-sm text-base-content/50 mt-1">某些交易所（如OKX）需要Passphrase</p>
+            </div>
+
+            <!-- 权限设置 -->
+            <div class="border-t border-base-200 pt-4">
+                <label class="flex items-center">
+                    <input type="checkbox" name="read_only" value="true" 
+                           class="rounded border-base-300 text-blue-600 focus:ring-blue-500">
+                    <span class="ml-2 text-sm text-base-content">只读权限</span>
+                </label>
+                <p class="text-sm text-base-content/50 mt-1">启用后，该API密钥只能查询数据，不能进行交易操作</p>
+            </div>
+
+            <!-- 安全提示 -->
+            <div class="bg-yellow-500/10 border border-yellow-500/20 rounded-md p-4">
+                <div class="flex">
+                    <div class="flex-shrink-0">
+                        <i class="fas fa-exclamation-triangle text-yellow-400"></i>
+                    </div>
+                    <div class="ml-3">
+                        <h3 class="text-sm font-medium text-yellow-500">安全提示</h3>
+                        <div class="mt-2 text-sm text-yellow-500/80">
+                            <ul class="list-disc list-inside space-y-1">
+                                <li>请确保API密钥具有适当的权限限制</li>
+                                <li>建议启用IP白名单功能</li>
+                                <li>定期更换API密钥以提高安全性</li>
+                                <li>不要在公共网络环境下使用API密钥</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="flex justify-end space-x-4 pt-6">
+                <a href="{{ url_for('admin_api_keys') }}" 
+                   class="bg-gray-600 text-white px-6 py-2 rounded-md hover:bg-gray-700 transition-colors">
+                    取消
+                </a>
+                <button type="submit" 
+                        class="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                    <i class="fas fa-save mr-2"></i>保存API密钥
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}

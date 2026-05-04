@@ -1,0 +1,744 @@
+{% extends "base.html" %}
+
+{% block title %}个人中心 - OKX自动交易系统{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-base-100 py-8">
+    <div class="container mx-auto px-4 max-w-6xl">
+        
+        <!-- Header Profile Card -->
+        <div class="card bg-base-100 shadow-xl rounded-2xl mb-8 overflow-hidden border border-base-200 animate-fade-in-down">
+            <div class="h-48 bg-gradient-to-r from-primary to-secondary relative">
+                <div class="absolute inset-0 bg-base-100/10" style="background-image: radial-gradient(#ffffff 1px, transparent 1px); background-size: 20px 20px; opacity: 0.2;"></div>
+                <div class="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-black/30 to-transparent"></div>
+            </div>
+            <div class="card-body -mt-20 pt-0 relative z-10">
+                <div class="flex flex-col md:flex-row items-end gap-6">
+                    <!-- Avatar -->
+                    <div class="relative group">
+                        <div class="avatar">
+                            <div class="w-32 h-32 rounded-full ring-4 ring-base-100 shadow-2xl bg-base-100">
+                                <img id="avatar-preview" src="{{ current_user.avatar if current_user.avatar else url_for('static', filename='img/default_avatar.png') }}" 
+                                     class="w-full h-full object-cover rounded-full transition-transform duration-500 group-hover:scale-105" />
+                            </div>
+                        </div>
+                        <label for="avatar-input" class="absolute bottom-2 right-2 btn btn-circle btn-primary btn-sm shadow-lg border-2 border-base-100 hover:scale-110 transition-transform cursor-pointer tooltip tooltip-left" data-tip="更换头像">
+                            <i class="fas fa-camera text-white"></i>
+                        </label>
+                        <form id="avatar-form" class="hidden" enctype="multipart/form-data">
+                            <input type="file" id="avatar-input" name="avatar" accept="image/*" onchange="uploadAvatar()" />
+                        </form>
+                    </div>
+                    
+                    <!-- User Info -->
+                    <div class="flex-1 pb-2 text-center md:text-left">
+                        <div class="flex flex-col md:flex-row md:items-center gap-3 mb-2">
+                            <h1 class="text-3xl font-bold text-base-content drop-shadow-sm">{{ current_user.username }}</h1>
+                            <div class="flex gap-2 justify-center md:justify-start flex-wrap">
+                                {% if current_user.is_admin %}
+                                    <span class="badge badge-warning gap-1 font-medium shadow-sm">
+                                        <i class="fas fa-shield-alt"></i> 管理员
+                                    </span>
+                                {% endif %}
+                                {% if current_user.subscription_end and current_user.subscription_end > current_time %}
+                                    <span class="badge badge-primary gap-1 font-medium shadow-sm">
+                                        <i class="fas fa-crown"></i> 会员
+                                    </span>
+                                {% else %}
+                                    <span class="badge badge-ghost gap-1 shadow-sm">普通用户</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        
+                        <div class="flex flex-col md:flex-row gap-4 text-base-content/70 text-sm items-center md:items-start justify-center md:justify-start font-medium">
+                            <span class="flex items-center gap-1.5 bg-base-200/50 px-3 py-1 rounded-full">
+                                <i class="fas fa-envelope text-primary"></i> {{ current_user.email }}
+                            </span>
+                            <span class="flex items-center gap-1.5 bg-base-200/50 px-3 py-1 rounded-full">
+                                <i class="fas fa-clock text-secondary"></i> 加入于 {{ current_user.created_at.strftime('%Y-%m-%d') }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Overview Stats Grid (Full Width) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 animate-fade-in-up" style="animation-delay: 0.1s;">
+            <div class="stats shadow-lg border border-base-200 bg-base-100 hover:shadow-xl transition-all duration-300">
+                <div class="stat">
+                    <div class="stat-figure text-primary">
+                        <div class="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center text-2xl">
+                            <i class="fas fa-chart-line"></i>
+                        </div>
+                    </div>
+                    <div class="stat-title font-medium">总交易次数</div>
+                    <div class="stat-value text-primary">{{ trades_count }}</div>
+                    <div class="stat-desc">累计执行订单</div>
+                </div>
+            </div>
+            
+            <div class="stats shadow-lg border border-base-200 bg-base-100 hover:shadow-xl transition-all duration-300">
+                <div class="stat">
+                    <div class="stat-figure text-secondary">
+                        <div class="w-12 h-12 rounded-xl bg-secondary/10 flex items-center justify-center text-2xl">
+                            <i class="fas fa-wallet"></i>
+                        </div>
+                    </div>
+                    <div class="stat-title font-medium">累计盈亏</div>
+                    <div class="stat-value {{ 'text-success' if total_pnl >= 0 else 'text-error' }}">
+                        {{ "%.2f"|format(total_pnl) }}
+                    </div>
+                    <div class="stat-desc">USDT</div>
+                </div>
+            </div>
+            
+            <div class="stats shadow-lg border border-base-200 bg-base-100 hover:shadow-xl transition-all duration-300">
+                <div class="stat">
+                    <div class="stat-figure text-accent">
+                        <div class="w-12 h-12 rounded-xl bg-accent/10 flex items-center justify-center text-2xl">
+                            <i class="fas fa-layer-group"></i>
+                        </div>
+                    </div>
+                    <div class="stat-title font-medium">策略总数</div>
+                    <div class="stat-value text-accent">{{ strategies_count }}</div>
+                    <div class="stat-desc">活跃策略: {{ active_strategies_count if active_strategies_count is defined else 'N/A' }}</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content Grid (2 Columns) -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 animate-fade-in-up" style="animation-delay: 0.2s;">
+            <!-- LEFT COLUMN -->
+            <div class="flex flex-col gap-6">
+                
+                <!-- Subscription Card -->
+                <div class="card bg-base-100 shadow-xl border border-base-200">
+                    <div class="card-body p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="card-title text-base-content flex items-center gap-2">
+                                <div class="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center text-amber-500">
+                                    <i class="fas fa-gem"></i>
+                                </div>
+                                订阅状态
+                            </h3>
+                            {% if current_user.subscription_end and current_user.subscription_end > current_time %}
+                                <span class="badge badge-success badge-sm">活跃</span>
+                            {% else %}
+                                <span class="badge badge-ghost badge-sm">未激活</span>
+                            {% endif %}
+                        </div>
+                        
+                        {% if current_user.subscription_end %}
+                            {% set is_active = current_user.subscription_end > current_time %}
+                            {% set days_left = (current_user.subscription_end - current_time).days %}
+                            
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-base-content/70 font-medium">剩余时间</span>
+                                <span class="font-bold {{ 'text-success' if is_active else 'text-error' }}">{{ days_left if days_left > 0 else 0 }} 天</span>
+                            </div>
+                            <progress class="progress {{ 'progress-success' if is_active else 'progress-error' }} w-full mb-4 h-2" value="{{ days_left if days_left > 0 else 0 }}" max="365"></progress>
+                            
+                            <div class="bg-base-200/50 p-4 rounded-xl border border-base-200 flex justify-between items-center">
+                                <span class="text-sm text-base-content/70">到期日</span>
+                                <span class="font-mono font-bold text-base-content">{{ current_user.subscription_end.strftime('%Y-%m-%d') }}</span>
+                            </div>
+                        {% else %}
+                            <div class="text-center py-8 bg-base-200/30 rounded-xl border border-dashed border-base-300">
+                                <div class="w-16 h-16 bg-base-200 rounded-full flex items-center justify-center mx-auto mb-3">
+                                    <i class="fas fa-crown text-base-content/30 text-2xl"></i>
+                                </div>
+                                <p class="text-base font-medium text-base-content/70">暂无活跃订阅</p>
+                                <p class="text-sm text-base-content/50 mt-1">联系管理员开通高级服务</p>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="card bg-base-100 shadow-xl border border-base-200">
+                    <div class="card-body p-6">
+                        <h3 class="card-title text-base-content mb-4 flex items-center gap-2">
+                            <div class="w-8 h-8 rounded-lg bg-yellow-100 flex items-center justify-center text-yellow-500">
+                                <i class="fas fa-bolt"></i>
+                            </div>
+                            快捷操作
+                        </h3>
+                        <div class="grid grid-cols-2 gap-4">
+                            <a href="{{ url_for('strategies') }}" class="btn btn-outline border-base-300 hover:border-primary hover:bg-primary/5 hover:text-primary h-auto py-4 flex flex-col gap-2 group transition-all">
+                                <i class="fas fa-chess-knight text-2xl text-primary group-hover:scale-110 transition-transform"></i>
+                                <span class="text-sm font-medium">我的策略</span>
+                            </a>
+                            <a href="{{ url_for('trades') }}" class="btn btn-outline border-base-300 hover:border-secondary hover:bg-secondary/5 hover:text-secondary h-auto py-4 flex flex-col gap-2 group transition-all">
+                                <i class="fas fa-list-ul text-2xl text-secondary group-hover:scale-110 transition-transform"></i>
+                                <span class="text-sm font-medium">交易记录</span>
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN -->
+            <div class="flex flex-col gap-6">
+                <!-- API Keys Status -->
+                <div class="card bg-base-100 shadow-xl border border-base-200 h-full">
+                    <div class="card-body p-6">
+                        <div class="flex justify-between items-center mb-6">
+                            <h3 class="card-title text-base-content flex items-center gap-2">
+                                <div class="w-8 h-8 rounded-lg bg-blue-100 flex items-center justify-center text-blue-500">
+                                    <i class="fas fa-link"></i>
+                                </div>
+                                交易所连接
+                            </h3>
+                            <a href="{{ url_for('api_keys') }}" class="btn btn-sm btn-ghost text-primary">管理</a>
+                        </div>
+                        
+                        <div class="space-y-4 flex-1">
+                            {% if api_keys %}
+                                {% for key in api_keys %}
+                                <div class="flex items-center justify-between p-4 bg-base-200/50 rounded-xl border border-base-200 hover:border-primary/30 transition-colors group">
+                                    <div class="flex items-center gap-4">
+                                        <div class="avatar placeholder">
+                                            <div class="bg-neutral-focus text-neutral-content rounded-full w-10 border border-base-300 shadow-sm">
+                                                <span class="text-xs font-bold">{{ key.exchange[:1] }}</span>
+                                            </div>
+                                        </div>
+                                        <div>
+                                            <div class="font-bold text-base-content group-hover:text-primary transition-colors">{{ key.name }}</div>
+                                            <div class="text-xs text-base-content/60 flex items-center gap-1">
+                                                {{ key.exchange }} 
+                                                {% if key.is_simulation %}
+                                                <span class="badge badge-xs badge-ghost">模拟</span>
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        {% if key.is_active %}
+                                            <div class="tooltip" data-tip="连接正常">
+                                                <span class="badge badge-success gap-1 py-3 px-3 shadow-sm animate-pulse">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-base-100"></span>
+                                                    已连接
+                                                </span>
+                                            </div>
+                                        {% else %}
+                                            <div class="tooltip" data-tip="连接断开">
+                                                <span class="badge badge-error gap-1 py-3 px-3 shadow-sm">
+                                                    <span class="w-1.5 h-1.5 rounded-full bg-base-100"></span>
+                                                    已断开
+                                                </span>
+                                            </div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <div class="text-center py-12 text-base-content/50 text-sm bg-base-200/30 rounded-xl border border-dashed border-base-300 h-full flex flex-col justify-center items-center">
+                                    <i class="fas fa-plug text-4xl mb-3 text-base-content/20"></i>
+                                    <p class="mb-2 font-medium">未绑定任何交易所 API</p>
+                                    <span class="text-xs opacity-70">绑定后开启自动交易</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                        <a href="{{ url_for('api_keys') }}" class="btn btn-outline btn-block mt-6 border-base-300 hover:bg-base-200 hover:text-base-content">
+                            <i class="fas fa-plus"></i> 添加新连接
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Security Settings (Full Width Section) -->
+        <div class="card bg-base-100 shadow-xl border border-base-200 mt-8 animate-fade-in-up" style="animation-delay: 0.3s;">
+            <div class="card-body p-6">
+                <div class="flex items-center gap-3 mb-6 pb-4 border-b border-base-200">
+                    <div class="w-10 h-10 rounded-lg bg-error/10 flex items-center justify-center text-error">
+                        <i class="fas fa-lock text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="card-title text-base-content">安全设置</h2>
+                        <p class="text-xs text-base-content/60">管理您的账户密码和安全选项</p>
+                    </div>
+                </div>
+
+                 <form id="password-form" onsubmit="updatePassword(event)">
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text font-medium">当前密码</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-base-content/40">
+                                    <i class="fas fa-key text-xs"></i>
+                                </span>
+                                <input type="password" name="current_password" class="input input-bordered w-full pl-9 focus:input-primary bg-base-50 focus:bg-base-100 transition-all" placeholder="输入当前密码" required />
+                            </div>
+                        </div>
+                        
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text font-medium">新密码</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-base-content/40">
+                                    <i class="fas fa-lock text-xs"></i>
+                                </span>
+                                <input type="password" name="new_password" class="input input-bordered w-full pl-9 focus:input-primary bg-base-50 focus:bg-base-100 transition-all" placeholder="至少6位字符" required minlength="6" />
+                            </div>
+                        </div>
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text font-medium">确认新密码</span>
+                            </label>
+                            <div class="relative">
+                                <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-base-content/40">
+                                    <i class="fas fa-check-double text-xs"></i>
+                                </span>
+                                <input type="password" name="confirm_password" class="input input-bordered w-full pl-9 focus:input-primary bg-base-50 focus:bg-base-100 transition-all" placeholder="再次输入新密码" required minlength="6" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-8 flex justify-end">
+                        <button type="submit" class="btn btn-primary px-8 rounded-lg shadow-lg shadow-primary/30 hover:scale-105 transition-transform">
+                            <i class="fas fa-save mr-2"></i>更新密码
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Feishu Bot Configuration (Full Width Section - Bottom of Page) -->
+        <div class="card bg-base-100 shadow-xl border border-base-200 mt-8 animate-fade-in-up" style="animation-delay: 0.3s;">
+            <div class="card-body p-6">
+                <div class="flex items-center gap-3 mb-6 pb-4 border-b border-base-200">
+                    <div class="w-10 h-10 rounded-lg bg-blue-100 flex items-center justify-center text-blue-500">
+                        <i class="fas fa-robot text-lg"></i>
+                    </div>
+                    <div>
+                        <h2 class="card-title text-base-content">飞书机器人配置</h2>
+                        <p class="text-xs text-base-content/60">配置飞书机器人接收交易提醒通知</p>
+                    </div>
+                </div>
+
+                <div id="feishu-config-container">
+                    <!-- Loading State -->
+                    <div class="flex justify-center items-center py-8" id="feishu-loading">
+                        <span class="loading loading-spinner loading-md text-primary"></span>
+                        <span class="ml-3 text-base-content/70">加载配置中...</span>
+                    </div>
+
+                    <!-- Config Form -->
+                    <div id="feishu-config-form" class="hidden">
+                        <div class="grid grid-cols-1 gap-6">
+                            <!-- Webhook URL Input -->
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-medium">飞书机器人 Webhook URL</span>
+                                    <span class="label-text-alt text-base-content/60">在飞书群聊中添加机器人获取</span>
+                                </label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-base-content/40">
+                                        <i class="fas fa-link text-xs"></i>
+                                    </span>
+                                    <input type="url" id="feishu-webhook-url" class="input input-bordered w-full pl-9 focus:input-primary bg-base-50 focus:bg-base-100 transition-all" placeholder="https://open.feishu.cn/open-apis/bot/v2/hook/..." />
+                                </div>
+                                <label class="label">
+                                    <span class="label-text-alt text-error hidden" id="webhook-error"></span>
+                                </label>
+                            </div>
+
+                            <!-- Alert Type Selection -->
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-medium">提醒类型</span>
+                                    <span class="label-text-alt text-base-content/60">选择需要接收的提醒类型</span>
+                                </label>
+                                <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mt-2">
+                                    <label class="cursor-pointer label p-3 rounded-lg border border-base-200 hover:bg-base-200/50 transition-all">
+                                        <div class="flex items-center gap-2">
+                                            <input type="checkbox" id="enable-buy-alert" class="checkbox checkbox-primary checkbox-sm" checked />
+                                            <span class="label-text font-medium">📈 买入提醒</span>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer label p-3 rounded-lg border border-base-200 hover:bg-base-200/50 transition-all">
+                                        <div class="flex items-center gap-2">
+                                            <input type="checkbox" id="enable-sell-alert" class="checkbox checkbox-primary checkbox-sm" checked />
+                                            <span class="label-text font-medium">📉 卖出提醒</span>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer label p-3 rounded-lg border border-base-200 hover:bg-base-200/50 transition-all">
+                                        <div class="flex items-center gap-2">
+                                            <input type="checkbox" id="enable-success-alert" class="checkbox checkbox-primary checkbox-sm" checked />
+                                            <span class="label-text font-medium">✅ 交易成功</span>
+                                        </div>
+                                    </label>
+                                    <label class="cursor-pointer label p-3 rounded-lg border border-base-200 hover:bg-base-200/50 transition-all">
+                                        <div class="flex items-center gap-2">
+                                            <input type="checkbox" id="enable-error-alert" class="checkbox checkbox-primary checkbox-sm" checked />
+                                            <span class="label-text font-medium">❌ 错误提醒</span>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- Status Display -->
+                            <div class="bg-base-200/50 p-4 rounded-xl border border-base-200">
+                                <div class="flex items-center justify-between mb-3">
+                                    <span class="font-medium text-base-content">配置状态</span>
+                                    <span class="badge badge-success gap-1" id="config-status-badge">
+                                        <span class="w-2 h-2 rounded-full bg-base-100 animate-pulse"></span>
+                                        已配置
+                                    </span>
+                                </div>
+                                <div class="grid grid-cols-2 gap-4 text-sm">
+                                    <div>
+                                        <span class="text-base-content/60">最近发送时间</span>
+                                        <p class="font-medium text-base-content mt-1" id="last-sent-time">-</p>
+                                    </div>
+                                    <div>
+                                        <span class="text-base-content/60">最近发送状态</span>
+                                        <p class="font-medium text-base-content mt-1" id="last-sent-status">-</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Action Buttons -->
+                            <div class="flex gap-3 justify-end mt-4">
+                                <button type="button" class="btn btn-outline border-base-300 hover:bg-base-200" onclick="testFeishuConfig()">
+                                    <i class="fas fa-paper-plane"></i> 测试提醒
+                                </button>
+                                <button type="button" class="btn btn-outline border-error text-error hover:bg-error hover:text-error-content" onclick="deleteFeishuConfig()" id="delete-config-btn">
+                                    <i class="fas fa-trash"></i> 删除配置
+                                </button>
+                                <button type="button" class="btn btn-primary px-8" onclick="saveFeishuConfig()">
+                                    <i class="fas fa-save mr-2"></i> 保存配置
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+async function updatePassword(event) {
+    event.preventDefault();
+    const form = event.target;
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData);
+    
+    if (data.new_password !== data.confirm_password) {
+        showToast('两次输入的密码不一致', 'error');
+        return;
+    }
+    
+    // Add loading state
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalContent = submitBtn.innerHTML;
+    submitBtn.classList.add('loading');
+    submitBtn.disabled = true;
+    
+    try {
+        const response = await fetch('/profile/update-password', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() if csrf_token else "" }}'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            showToast('密码修改成功', 'success');
+            form.reset();
+        } else {
+            showToast(result.message || '密码修改失败', 'error');
+        }
+    } catch (error) {
+        showToast('发生错误，请重试', 'error');
+        console.error(error);
+    } finally {
+        submitBtn.classList.remove('loading');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalContent;
+    }
+}
+
+async function uploadAvatar() {
+    const input = document.getElementById('avatar-input');
+    if (!input.files || !input.files[0]) return;
+    
+    const formData = new FormData();
+    formData.append('avatar', input.files[0]);
+    
+    // Show loading on avatar
+    const avatarImg = document.getElementById('avatar-preview');
+    const originalSrc = avatarImg.src;
+    avatarImg.style.opacity = '0.5';
+    
+    try {
+        const response = await fetch('/profile/update-avatar', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() if csrf_token else "" }}'
+            },
+            body: formData
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+            avatarImg.src = data.avatar_url;
+            showToast('头像更新成功', 'success');
+        } else {
+            showToast(data.message || '头像更新失败', 'error');
+            avatarImg.src = originalSrc;
+        }
+    } catch (error) {
+        showToast('上传失败，请重试', 'error');
+        console.error(error);
+        avatarImg.src = originalSrc;
+    } finally {
+        avatarImg.style.opacity = '1';
+    }
+}
+
+function showToast(message, type = 'info') {
+    // Check if toast container exists, if not create it
+    let toastContainer = document.querySelector('.toast-container');
+    if (!toastContainer) {
+        toastContainer = document.createElement('div');
+        toastContainer.className = 'toast toast-top toast-end z-50';
+        toastContainer.classList.add('toast-container');
+        document.body.appendChild(toastContainer);
+    }
+    
+    const alert = document.createElement('div');
+    // Map types to daisyUI classes
+    let alertClass = 'alert-info';
+    if (type === 'success') alertClass = 'alert-success';
+    if (type === 'error') alertClass = 'alert-error';
+    if (type === 'warning') alertClass = 'alert-warning';
+    
+    alert.className = `alert ${alertClass} shadow-lg mb-2 transition-all duration-300 transform translate-x-full min-w-[300px]`;
+    
+    let icon = 'info-circle';
+    if (type === 'success') icon = 'check-circle';
+    if (type === 'error') icon = 'times-circle';
+    if (type === 'warning') icon = 'exclamation-triangle';
+    
+    alert.innerHTML = `
+        <div class="flex items-center gap-2">
+            <i class="fas fa-${icon}"></i>
+            <span>${message}</span>
+        </div>
+    `;
+    
+    toastContainer.appendChild(alert);
+    
+    // Animate in
+    requestAnimationFrame(() => {
+        alert.classList.remove('translate-x-full');
+    });
+    
+    // Remove after 3 seconds
+    setTimeout(() => {
+        alert.classList.add('translate-x-full', 'opacity-0');
+        setTimeout(() => {
+            alert.remove();
+        }, 300);
+    }, 3000);
+}
+
+// ==================== 飞书机器人配置功能 ====================
+
+// 页面加载时获取飞书配置
+document.addEventListener('DOMContentLoaded', function() {
+    loadFeishuConfig();
+});
+
+// 加载飞书配置
+async function loadFeishuConfig() {
+    try {
+        const response = await fetch('/api/feishu-config');
+        const result = await response.json();
+        
+        document.getElementById('feishu-loading').classList.add('hidden');
+        
+        if (result.success) {
+            // 无论是否有配置，都显示表单
+            showFeishuConfigForm(result.config);
+        } else {
+            showToast('加载配置失败', 'error');
+        }
+    } catch (error) {
+        console.error('加载飞书配置失败:', error);
+        document.getElementById('feishu-loading').classList.add('hidden');
+        showToast('加载配置失败，请刷新重试', 'error');
+    }
+}
+
+// 显示配置表单
+function showFeishuConfigForm(config = null) {
+    document.getElementById('feishu-config-form').classList.remove('hidden');
+    
+    if (config) {
+        // 填充现有配置
+        document.getElementById('feishu-webhook-url').value = config.webhook_url_full || '';
+        document.getElementById('enable-buy-alert').checked = config.enable_buy_alert !== false;
+        document.getElementById('enable-sell-alert').checked = config.enable_sell_alert !== false;
+        document.getElementById('enable-success-alert').checked = config.enable_success_alert !== false;
+        document.getElementById('enable-error-alert').checked = config.enable_error_alert !== false;
+        
+        // 更新状态显示
+        if (config.last_sent_at) {
+            const date = new Date(config.last_sent_at);
+            document.getElementById('last-sent-time').textContent = date.toLocaleString('zh-CN');
+        } else {
+            document.getElementById('last-sent-time').textContent = '-';
+        }
+        
+        if (config.last_sent_status) {
+            const statusEl = document.getElementById('last-sent-status');
+            if (config.last_sent_status === 'success') {
+                statusEl.textContent = '发送成功';
+                statusEl.className = 'font-medium text-success mt-1';
+            } else {
+                statusEl.textContent = '发送失败';
+                statusEl.className = 'font-medium text-error mt-1';
+            }
+        } else {
+            document.getElementById('last-sent-status').textContent = '-';
+        }
+    } else {
+        // 清空表单
+        document.getElementById('feishu-webhook-url').value = '';
+        document.getElementById('enable-buy-alert').checked = true;
+        document.getElementById('enable-sell-alert').checked = true;
+        document.getElementById('enable-success-alert').checked = true;
+        document.getElementById('enable-error-alert').checked = true;
+        document.getElementById('last-sent-time').textContent = '-';
+        document.getElementById('last-sent-status').textContent = '-';
+    }
+}
+
+// 保存配置
+async function saveFeishuConfig() {
+    const webhookUrl = document.getElementById('feishu-webhook-url').value.trim();
+    const errorEl = document.getElementById('webhook-error');
+    
+    // 验证 URL
+    if (!webhookUrl) {
+        errorEl.textContent = '请输入 Webhook URL';
+        errorEl.classList.remove('hidden');
+        return;
+    }
+    
+    if (!webhookUrl.startsWith('https://open.feishu.cn/open-apis/bot/v2/hook/')) {
+        errorEl.textContent = '无效的飞书 Webhook URL 格式';
+        errorEl.classList.remove('hidden');
+        return;
+    }
+    
+    errorEl.classList.add('hidden');
+    
+    const data = {
+        webhook_url: webhookUrl,
+        enable_buy_alert: document.getElementById('enable-buy-alert').checked,
+        enable_sell_alert: document.getElementById('enable-sell-alert').checked,
+        enable_success_alert: document.getElementById('enable-success-alert').checked,
+        enable_error_alert: document.getElementById('enable-error-alert').checked
+    };
+    
+    try {
+        const response = await fetch('/api/feishu-config', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() if csrf_token else "" }}'
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            showToast('配置保存成功', 'success');
+            loadFeishuConfig();
+        } else {
+            showToast(result.message || '保存失败', 'error');
+        }
+    } catch (error) {
+        console.error('保存配置失败:', error);
+        showToast('保存失败，请重试', 'error');
+    }
+}
+
+// 测试配置
+async function testFeishuConfig() {
+    const webhookUrl = document.getElementById('feishu-webhook-url').value.trim();
+    
+    if (!webhookUrl) {
+        showToast('请先输入 Webhook URL', 'warning');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/feishu-test', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() if csrf_token else "" }}'
+            },
+            body: JSON.stringify({ webhook_url: webhookUrl })
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            showToast('测试消息发送成功！请查看飞书', 'success');
+            loadFeishuConfig();
+        } else {
+            showToast(result.message || '测试失败', 'error');
+        }
+    } catch (error) {
+        console.error('测试配置失败:', error);
+        showToast('测试失败，请重试', 'error');
+    }
+}
+
+// 删除配置
+async function deleteFeishuConfig() {
+    if (!confirm('确定要删除飞书机器人配置吗？删除后将不再接收交易提醒。')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/feishu-config', {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token() if csrf_token else "" }}'
+            }
+        });
+        
+        const result = await response.json();
+        if (result.success) {
+            showToast('配置删除成功', 'success');
+            // 清空表单
+            document.getElementById('feishu-webhook-url').value = '';
+            document.getElementById('enable-buy-alert').checked = true;
+            document.getElementById('enable-sell-alert').checked = true;
+            document.getElementById('enable-success-alert').checked = true;
+            document.getElementById('enable-error-alert').checked = true;
+            document.getElementById('last-sent-time').textContent = '-';
+            document.getElementById('last-sent-status').textContent = '-';
+        } else {
+            showToast(result.message || '删除失败', 'error');
+        }
+    } catch (error) {
+        console.error('删除配置失败:', error);
+        showToast('删除失败，请重试', 'error');
+    }
+}
+</script>
+{% endblock %}

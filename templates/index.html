@@ -1,0 +1,320 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="hero min-h-screen bg-gradient-to-r from-blue-600 via-purple-600 to-indigo-700 text-white relative overflow-hidden">
+    <!-- Animated background elements -->
+    <div class="absolute inset-0 z-0">
+        <div class="absolute top-1/4 left-1/4 w-64 h-64 bg-blue-400 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob"></div>
+        <div class="absolute top-1/3 right-1/4 w-64 h-64 bg-purple-400 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob animation-delay-2000"></div>
+        <div class="absolute bottom-1/4 left-1/2 w-64 h-64 bg-indigo-400 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-blob animation-delay-4000"></div>
+    </div>
+    
+    <div class="hero-content text-center relative z-10">
+        <div class="max-w-2xl">
+            <h1 class="text-5xl md:text-6xl font-bold mb-6 animate-fade-in-down">
+                OKX自动交易系统
+            </h1>
+            <p class="py-6 text-xl md:text-2xl animate-fade-in-up">
+                专业、安全、高效的量化交易平台，助您实现自动化交易策略
+            </p>
+            <div class="animate-fade-in-up animation-delay-500">
+                {% if not current_user.is_authenticated %}
+                    <a href="{{ url_for('login') }}" class="btn btn-primary btn-lg mr-4 hover:scale-105 transition-transform duration-300">
+                        <i class="fas fa-sign-in-alt mr-2"></i>用户登录
+                    </a>
+                    <a href="{{ url_for('register') }}" class="btn btn-outline btn-lg hover:scale-105 transition-transform duration-300">
+                        <i class="fas fa-user-plus mr-2"></i>注册账户
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('dashboard') }}" class="btn btn-primary btn-lg mr-4 hover:scale-105 transition-transform duration-300">
+                        <i class="fas fa-chart-line mr-2"></i>进入仪表板
+                    </a>
+                    <a href="{{ url_for('strategies') }}" class="btn btn-outline btn-lg hover:scale-105 transition-transform duration-300">
+                        <i class="fas fa-cogs mr-2"></i>策略管理
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Features Section -->
+<div class="py-16 bg-gradient-to-br from-base-100 to-base-200">
+    <div class="container mx-auto px-4">
+        <div class="text-center mb-16">
+            <h2 class="text-4xl font-bold text-base-content mb-4">核心功能</h2>
+            <p class="text-xl text-base-content/70 max-w-2xl mx-auto">
+                我们提供全方位的量化交易解决方案，让您的投资更加智能化
+            </p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
+                <figure class="px-10 pt-10">
+                    <div class="avatar placeholder">
+                        <div class="bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-full w-20 h-20 flex items-center justify-center">
+                            <i class="fas fa-shield-alt fa-2x"></i>
+                        </div>
+                    </div>
+                </figure>
+                <div class="card-body items-center text-center">
+                    <h3 class="card-title text-2xl">安全保障</h3>
+                    <p class="text-base-content/70">API密钥加密存储，多重身份验证，确保您的资产安全无忧</p>
+                    <div class="card-actions justify-end mt-4">
+                        <div class="badge badge-outline badge-primary">安全可靠</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
+                <figure class="px-10 pt-10">
+                    <div class="avatar placeholder">
+                        <div class="bg-gradient-to-r from-purple-500 to-purple-600 text-white rounded-full w-20 h-20 flex items-center justify-center">
+                            <i class="fas fa-cogs fa-2x"></i>
+                        </div>
+                    </div>
+                </figure>
+                <div class="card-body items-center text-center">
+                    <h3 class="card-title text-2xl">策略管理</h3>
+                    <p class="text-base-content/70">支持多种交易策略，可视化配置，灵活启用/禁用，轻松掌控</p>
+                    <div class="card-actions justify-end mt-4">
+                        <div class="badge badge-outline badge-secondary">灵活配置</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-2">
+                <figure class="px-10 pt-10">
+                    <div class="avatar placeholder">
+                        <div class="bg-gradient-to-r from-indigo-500 to-indigo-600 text-white rounded-full w-20 h-20 flex items-center justify-center">
+                            <i class="fas fa-chart-bar fa-2x"></i>
+                        </div>
+                    </div>
+                </figure>
+                <div class="card-body items-center text-center">
+                    <h3 class="card-title text-2xl">实时监控</h3>
+                    <p class="text-base-content/70">实时交易监控，收益统计，风险控制一目了然，决策更明智</p>
+                    <div class="card-actions justify-end mt-4">
+                        <div class="badge badge-outline badge-accent">实时洞察</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Technical Advantages -->
+<div class="py-16 bg-gradient-to-br from-gray-50 to-gray-100">
+    <div class="container mx-auto px-4">
+        <div class="text-center mb-16">
+            <h2 class="text-4xl font-bold text-base-content mb-4">技术优势</h2>
+            <p class="text-xl text-base-content/70 max-w-2xl mx-auto">
+                凭借领先的技术实力，为您提供卓越的交易体验
+            </p>
+        </div>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto">
+            <div class="flex items-start p-6 bg-base-100 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+                <div class="mr-4 mt-1 text-blue-500 flex-shrink-0">
+                    <div class="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
+                        <i class="fas fa-bolt fa-lg"></i>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold mb-2">高性能执行引擎</h3>
+                    <p class="text-base-content/70">毫秒级交易执行，确保抓住每一个市场机会，最大化收益潜力</p>
+                </div>
+            </div>
+            
+            <div class="flex items-start p-6 bg-base-100 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+                <div class="mr-4 mt-1 text-purple-500 flex-shrink-0">
+                    <div class="w-12 h-12 rounded-full bg-purple-100 flex items-center justify-center">
+                        <i class="fas fa-layer-group fa-lg"></i>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold mb-2">多样化策略</h3>
+                    <p class="text-base-content/70">支持MA、CCI、布林带等多种经典交易策略，满足不同投资需求</p>
+                </div>
+            </div>
+            
+            <div class="flex items-start p-6 bg-base-100 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+                <div class="mr-4 mt-1 text-indigo-500 flex-shrink-0">
+                    <div class="w-12 h-12 rounded-full bg-indigo-100 flex items-center justify-center">
+                        <i class="fas fa-shield-alt fa-lg"></i>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold mb-2">完善风控体系</h3>
+                    <p class="text-base-content/70">止损止盈设置，风险实时监控，保障资金安全，稳健投资</p>
+                </div>
+            </div>
+            
+            <div class="flex items-start p-6 bg-base-100 rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300">
+                <div class="mr-4 mt-1 text-teal-500 flex-shrink-0">
+                    <div class="w-12 h-12 rounded-full bg-teal-100 flex items-center justify-center">
+                        <i class="fas fa-history fa-lg"></i>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-xl font-semibold mb-2">详尽交易记录</h3>
+                    <p class="text-base-content/70">完整的交易历史记录，便于复盘和分析，持续优化策略</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- CTA Section -->
+<div class="py-16 bg-gradient-to-r from-blue-600 to-purple-700 text-white">
+    <div class="container mx-auto px-4 text-center">
+        <h2 class="text-3xl md:text-4xl font-bold mb-6">开启您的自动化交易之旅</h2>
+        <p class="text-xl mb-8 max-w-2xl mx-auto">
+            加入我们，体验专业级量化交易平台带来的便利与收益
+        </p>
+        {% if not current_user.is_authenticated %}
+            <a href="{{ url_for('register') }}" class="btn btn-primary btn-lg hover:scale-105 transition-transform duration-300">
+                <i class="fas fa-rocket mr-2"></i>立即注册
+            </a>
+        {% else %}
+            <a href="{{ url_for('strategies') }}" class="btn btn-primary btn-lg hover:scale-105 transition-transform duration-300">
+                <i class="fas fa-plus-circle mr-2"></i>创建新策略
+            </a>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+/* Animation delays */
+.animation-delay-500 {
+    animation-delay: 0.5s;
+}
+
+.animation-delay-1000 {
+    animation-delay: 1s;
+}
+
+.animation-delay-2000 {
+    animation-delay: 2s;
+}
+
+.animation-delay-4000 {
+    animation-delay: 4s;
+}
+
+/* Fade in animations */
+@keyframes fadeInDown {
+    from {
+        opacity: 0;
+        transform: translateY(-20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-fade-in-down {
+    animation: fadeInDown 1s ease-out forwards;
+    opacity: 0;
+}
+
+@keyframes fadeInUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.animate-fade-in-up {
+    animation: fadeInUp 1s ease-out forwards;
+    opacity: 0;
+}
+
+/* Blob animation */
+@keyframes blob {
+    0% {
+        transform: translate(0px, 0px) scale(1);
+    }
+    33% {
+        transform: translate(30px, -50px) scale(1.1);
+    }
+    66% {
+        transform: translate(-20px, 20px) scale(0.9);
+    }
+    100% {
+        transform: translate(0px, 0px) scale(1);
+    }
+}
+
+.animate-blob {
+    animation: blob 7s infinite;
+}
+
+/* Toast notification styles */
+.toast {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    padding: 12px 20px;
+    border-radius: 8px;
+    color: white;
+    font-weight: 500;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: 1000;
+    transform: translateX(150%);
+    transition: transform 0.3s ease-in-out;
+}
+
+.toast.show {
+    transform: translateX(0);
+}
+
+.toast-success {
+    background-color: #10B981;
+}
+
+.toast-error {
+    background-color: #EF4444;
+}
+</style>
+
+<script>
+// Show toast notifications
+function showToast(message, type = 'success') {
+    // Create toast element
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type} show`;
+    toast.textContent = message;
+    
+    // Add to body
+    document.body.appendChild(toast);
+    
+    // Remove after 3 seconds
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+
+// Initialize animations when page loads
+document.addEventListener('DOMContentLoaded', function() {
+    // Trigger animations with slight delays
+    setTimeout(() => {
+        document.querySelector('.animate-fade-in-down').style.opacity = '1';
+    }, 100);
+    
+    setTimeout(() => {
+        document.querySelector('.animate-fade-in-up').style.opacity = '1';
+    }, 300);
+    
+    setTimeout(() => {
+        document.querySelector('.animate-fade-in-up.animation-delay-500').style.opacity = '1';
+    }, 500);
+});
+</script>
+{% endblock %}

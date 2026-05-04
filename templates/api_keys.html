@@ -1,0 +1,588 @@
+{% extends "base.html" %}
+
+{% block title %}API 密钥管理{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-base-200 py-8">
+    <div class="container mx-auto px-4">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-base-content">多交易所 API 密钥管理</h1>
+                <p class="text-base-content/70 mt-2">安全管理和配置您的多交易所 API 密钥</p>
+            </div>
+            <button class="btn btn-primary hover:shadow-lg transition-all duration-300" onclick="showApiKeyModal()">
+                <i class="fas fa-plus mr-2"></i>添加 API 密钥
+            </button>
+        </div>
+        
+        <!-- 安全提示 -->
+        <div class="alert alert-info shadow-lg mb-6 rounded-lg">
+            <div>
+                <i class="fas fa-info-circle text-xl"></i>
+                <div>
+                    <h3 class="font-bold">安全提示</h3>
+                    <div class="text-sm">请妥善保管您的 API 密钥，不要泄露给他人。建议定期更换密钥以确保账户安全。</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- API 密钥列表 -->
+        {% if api_keys %}
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {% for api_key in api_keys %}
+            <div class="card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 border border-base-300 group">
+                <div class="card-body p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-full flex items-center justify-center text-xl shadow-sm
+                                {{ 'bg-blue-500/10 text-blue-600' if api_key.exchange == 'OKX' else 'bg-yellow-500/10 text-yellow-600' if api_key.exchange == 'Binance' else 'bg-purple-500/10 text-purple-600' }}">
+                                {% if api_key.exchange == 'OKX' %}
+                                    O
+                                {% elif api_key.exchange == 'Binance' %}
+                                    B
+                                {% else %}
+                                    {{ api_key.exchange[0] }}
+                                {% endif %}
+                            </div>
+                            <div>
+                                <h3 class="font-bold text-lg text-base-content">{{ api_key.name }}</h3>
+                                <div class="flex gap-2 mt-1">
+                                    <span class="badge badge-sm {{ 'badge-success' if api_key.is_active else 'badge-ghost' }}">
+                                        {{ '运行中' if api_key.is_active else '已暂停' }}
+                                    </span>
+                                    {% if api_key.is_simulation %}
+                                    <span class="badge badge-sm badge-warning">模拟盘</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="dropdown dropdown-end">
+                            <div tabindex="0" role="button" class="btn btn-ghost btn-sm btn-circle">
+                                <i class="fas fa-ellipsis-v text-base-content/50"></i>
+                            </div>
+                            <ul tabindex="0" class="dropdown-content z-[1] menu p-2 shadow-lg bg-base-100 rounded-box w-52">
+                                <li><a onclick="showApiKeyModal(JSON.parse(this.dataset.apikey))" data-apikey='{{ api_key | tojson | forceescape }}'><i class="fas fa-edit text-primary"></i> 编辑配置</a></li>
+                                <li><a onclick="deleteApiKey('{{ api_key.id }}')"><i class="fas fa-trash text-error"></i> 删除密钥</a></li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <div class="bg-base-200 rounded-xl p-4 mb-4 space-y-3">
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-base-content/50">交易所</span>
+                            <span class="font-medium text-base-content">{{ api_key.exchange }}</span>
+                        </div>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-base-content/50">API Key</span>
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono text-base-content">{{ api_key.api_key[:6] }}...{{ api_key.api_key[-4:] }}</span>
+                                <button class="btn btn-ghost btn-xs btn-circle" onclick="copyToClipboard('{{ api_key.api_key }}')">
+                                    <i class="fas fa-copy text-base-content/50 hover:text-primary"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center text-sm">
+                            <span class="text-base-content/50">创建时间</span>
+                            <span class="text-base-content">{{ api_key.created_at.split(' ')[0] }}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 mt-auto">
+                        <button class="btn btn-sm flex-1 {{ 'btn-outline' if api_key.is_active else 'btn-primary' }}" 
+                                data-id="{{ api_key.id }}"
+                                data-enable="{{ (not api_key.is_active)|tojson }}"
+                                onclick="handleToggleApiKey(this)">
+                            <i class="fas fa-{{ 'pause' if api_key.is_active else 'play' }}"></i>
+                            {{ '暂停使用' if api_key.is_active else '启用密钥' }}
+                        </button>
+                        <button class="btn btn-sm btn-ghost border-base-200" onclick="testConnection('{{ api_key.id }}')" title="测试连接">
+                            <i class="fas fa-plug {{ 'text-success' if api_key.is_active else 'text-base-content/50' }}"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+            
+            <!-- 添加新密钥卡片 -->
+            <div class="card bg-base-200 border-2 border-dashed border-base-300 hover:border-primary hover:bg-blue-500/10 transition-all duration-300 cursor-pointer h-full min-h-[280px]" onclick="showApiKeyModal()">
+                <div class="card-body items-center justify-center text-center">
+                    <div class="w-16 h-16 rounded-full bg-base-100 shadow-sm flex items-center justify-center mb-4 group-hover:scale-110 transition-transform">
+                        <i class="fas fa-plus text-2xl text-primary"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-base-content/70 group-hover:text-primary">连接新交易所</h3>
+                    <p class="text-sm text-base-content/50 mt-2">支持 OKX, Binance 等主流交易所</p>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <!-- 空状态 -->
+        <div class="text-center py-16 bg-base-100 rounded-2xl shadow-sm border border-gray-100">
+            <div class="w-20 h-20 bg-blue-500/10 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="fas fa-key text-3xl text-blue-400"></i>
+            </div>
+            <h3 class="text-xl font-bold text-base-content mb-2">暂无 API 密钥</h3>
+            <p class="text-base-content/50 mb-8 max-w-md mx-auto">添加您的第一个交易所 API 密钥以开始自动化交易之旅。</p>
+            <button class="btn btn-primary btn-lg shadow-lg hover:shadow-xl transition-all" onclick="showApiKeyModal()">
+                <i class="fas fa-plus mr-2"></i>立即添加
+            </button>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- API 密钥模态框 -->
+<div id="api-key-modal" class="modal backdrop-blur-sm">
+    <div class="modal-box max-w-lg rounded-lg shadow-lg p-0 overflow-hidden bg-base-100 flex flex-col max-h-[90vh]">
+        <!-- Header -->
+        <div class="flex-none bg-base-200 px-4 py-3 border-b border-gray-100 flex justify-between items-center">
+            <div>
+                <h3 class="font-bold text-base text-base-content" id="modal-title">添加 API 密钥</h3>
+                <p class="text-xs text-base-content/50 mt-0.5">配置您的 OKX 交易所访问凭证</p>
+            </div>
+            <button type="button" onclick="closeApiKeyModal()" class="btn btn-ghost btn-xs btn-circle text-gray-400 hover:bg-gray-200 hover:text-base-content/70 transition-colors">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+        
+        <!-- Scrollable Content -->
+        <div class="flex-1 overflow-y-auto px-4 py-4 custom-scrollbar">
+            <form id="api-key-form" class="space-y-3">
+                <input type="hidden" id="api-key-id">
+                
+                <!-- Name Field -->
+                <div class="form-control">
+                    <label class="label p-1.5">
+                        <span class="label-text font-medium text-base-content text-sm">名称</span>
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-tag text-gray-400"></i>
+                        </div>
+                        <input type="text" id="api-key-name" class="input input-bordered w-full pl-10 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all duration-200 bg-base-200 focus:bg-base-100" placeholder="OKX 主账户" required>
+                    </div>
+                </div>
+                
+                <!-- API Key Field -->
+                <div class="form-control">
+                    <label class="label p-1.5">
+                        <span class="label-text font-medium text-base-content text-sm">API Key</span>
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-key text-gray-400"></i>
+                        </div>
+                        <input type="text" id="api-key-key" class="input input-bordered w-full pl-10 font-mono focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all duration-200 bg-base-200 focus:bg-base-100" placeholder="输入 API Key" required>
+                    </div>
+                </div>
+                
+                <!-- Secret & Passphrase Grid -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div class="form-control">
+                        <label class="label p-1.5">
+                            <span class="label-text font-medium text-base-content text-sm">Secret Key</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-lock text-gray-400"></i>
+                            </div>
+                            <input type="password" id="api-key-secret" class="input input-bordered w-full pl-10 font-mono focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all duration-200 bg-base-200 focus:bg-base-100" placeholder="输入 Secret Key" required>
+                        </div>
+                    </div>
+                    
+                    <div class="form-control" id="passphrase-container">
+                        <label class="label p-1.5">
+                            <span class="label-text font-medium text-base-content text-sm">Passphrase</span>
+                        </label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-shield-alt text-gray-400"></i>
+                            </div>
+                            <input type="password" id="api-key-passphrase" class="input input-bordered w-full pl-10 font-mono focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all duration-200 bg-base-200 focus:bg-base-100" placeholder="输入 Passphrase" required>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Simulation Mode Toggle -->
+                <div class="form-control bg-blue-500/10 rounded-md p-2 border border-blue-100 hover:border-blue-200 transition-colors">
+                    <label class="cursor-pointer flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                            <div class="w-6 h-6 rounded-full bg-base-100 text-blue-600 shadow-sm flex items-center justify-center">
+                                <i class="fas fa-flask text-[10px]"></i>
+                            </div>
+                            <div>
+                                <span class="label-text font-bold text-base-content text-[11px] block">模拟盘交易</span>
+                                <span class="text-[10px] text-base-content/50">启用后使用模拟盘环境</span>
+                            </div>
+                        </div>
+                        <input type="checkbox" id="api-key-simulation" class="toggle toggle-primary toggle-xs">
+                    </label>
+                </div>
+                
+                <!-- Notes Field -->
+                <div class="form-control">
+                    <label class="label p-1.5">
+                        <span class="label-text font-medium text-base-content text-sm">备注</span>
+                        <span class="label-text-alt text-base-content/50 text-sm">选填</span>
+                    </label>
+                    <textarea id="api-key-notes" class="textarea textarea-bordered h-16 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all duration-200 bg-base-200 focus:bg-base-100 resize-none" placeholder="添加备注..."></textarea>
+                </div>
+            </form>
+        </div>
+        
+        <!-- Footer Actions (Fixed) -->
+        <div class="flex-none bg-base-200 px-4 py-3 border-t border-gray-100 flex justify-end gap-2">
+            <button type="button" class="btn btn-ghost btn-xs text-base-content/50 hover:bg-gray-100" onclick="closeApiKeyModal()">取消</button>
+            <button type="submit" form="api-key-form" class="btn btn-xs btn-primary shadow-md hover:shadow-lg transition-all duration-300">
+                <i class="fas fa-save mr-1"></i>保存配置
+            </button>
+        </div>
+    </div>
+    <!-- Click outside to close -->
+    <form method="dialog" class="modal-backdrop">
+        <button type="button" onclick="closeApiKeyModal()">close</button>
+    </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // 显示 Toast 消息
+    function showToast(message, type = 'info') {
+        // 移除已存在的 toast
+        const existingToast = document.querySelector('.fixed.top-4.right-4.z-50');
+        if (existingToast) {
+            existingToast.remove();
+        }
+        
+        // 创建新的 toast
+        const toast = document.createElement('div');
+        toast.className = `alert alert-${type} shadow-lg fixed top-4 right-4 z-50 max-w-md`;
+        toast.innerHTML = `<div><span>${message}</span></div>`;
+        document.body.appendChild(toast);
+        
+        // 3 秒后自动移除
+        setTimeout(() => {
+            toast.remove();
+        }, 3000);
+    }
+    
+    // 显示 API 密钥模态框
+    function showApiKeyModal(apiKey = null) {
+        document.getElementById('modal-title').textContent = apiKey ? '编辑 API 密钥' : '添加 API 密钥';
+        
+        if (apiKey) {
+            document.getElementById('api-key-id').value = apiKey.id;
+            document.getElementById('api-key-name').value = apiKey.name;
+            document.getElementById('api-key-key').value = apiKey.api_key;
+            document.getElementById('api-key-secret').value = ''; // 不显示 secret key
+            document.getElementById('api-key-passphrase').value = ''; // 不显示 passphrase
+            document.getElementById('api-key-simulation').checked = apiKey.is_simulation || false;
+        } else {
+            // 清空表单
+            document.getElementById('api-key-form').reset();
+            document.getElementById('api-key-id').value = '';
+            document.getElementById('api-key-simulation').checked = false;
+        }
+        
+        document.getElementById('api-key-modal').classList.add('modal-open');
+    }
+    
+    // 关闭 API 密钥模态框
+    function closeApiKeyModal() {
+        document.getElementById('api-key-modal').classList.remove('modal-open');
+    }
+    
+    // 复制到剪贴板
+    function copyToClipboard(text) {
+        navigator.clipboard.writeText(text).then(() => {
+            showToast('已复制到剪贴板!', 'success');
+        }).catch(err => {
+            console.error('复制失败:', err);
+            showToast('复制失败', 'error');
+        });
+    }
+    
+    // 获取 CSRF 令牌
+    function getCSRFToken() {
+        const metaTag = document.querySelector('meta[name="csrf-token"]');
+        return metaTag ? metaTag.getAttribute('content') : '';
+    }
+    
+    // 处理 API 密钥切换点击（从按钮数据属性获取参数）
+    function handleToggleApiKey(btn) {
+        const id = btn.dataset.id;
+        // dataset.enable 是字符串 "true" 或 "false"，JSON.parse 可以正确转换
+        const enable = JSON.parse(btn.dataset.enable);
+        toggleApiKey(id, enable);
+    }
+
+    // 切换 API 密钥状态
+    function toggleApiKey(id, enable) {
+        const csrfToken = getCSRFToken();
+        fetch(`/api/api_key/${id}/toggle`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({enable: enable})
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.text().then(text => {
+                    throw new Error(`HTTP Error: ${response.status} - ${text}`);
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                showToast('操作失败：' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error toggling API key:', error);
+            showToast('操作失败', 'error');
+        });
+    }
+
+    // 测试连接
+    function testConnection(id) {
+        const csrfToken = getCSRFToken();
+        showToast('正在测试连接...', 'info');
+        
+        fetch(`/api/api_key/${id}/test_connection`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.text().then(text => {
+                    throw new Error(`HTTP Error: ${response.status} - ${text}`);
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                showToast(data.message, 'success');
+            } else {
+                showToast('测试失败：' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error testing connection:', error);
+            showToast('测试连接时发生错误', 'error');
+        });
+    }
+    
+    // 删除 API 密钥
+    function deleteApiKey(id) {
+        if (!confirm('确定要删除这个 API 密钥吗？此操作不可恢复。')) {
+            return;
+        }
+        
+        const csrfToken = getCSRFToken();
+        fetch(`/api/api_key/${id}`, {
+            method: 'DELETE',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.text().then(text => {
+                    throw new Error(`HTTP Error: ${response.status} - ${text}`);
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                showToast('删除失败：' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error deleting API key:', error);
+            showToast('删除失败', 'error');
+        });
+    }
+    
+    // 表单提交处理
+    document.getElementById('api-key-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        try {
+            // 显示加载状态
+            // 尝试多种方式获取提交按钮
+            let submitBtn = document.querySelector('button[form="api-key-form"]');
+            if (!submitBtn) {
+                // Fallback: try to find the submit button within the modal footer
+                const modal = document.getElementById('api-key-modal');
+                if (modal) {
+                    submitBtn = modal.querySelector('button[type="submit"]');
+                }
+            }
+            
+            // 如果还是找不到，创建一个虚拟对象防止报错
+            if (!submitBtn) {
+                console.warn('Could not find submit button');
+                submitBtn = { innerHTML: '', disabled: false };
+            }
+            
+            const originalText = submitBtn.innerHTML;
+            if (submitBtn.tagName === 'BUTTON') {
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>保存中...';
+                submitBtn.disabled = true;
+            }
+            
+            // 安全获取元素值的辅助函数
+            const getValue = (id) => {
+                const el = document.getElementById(id);
+                return el ? el.value.trim() : '';
+            };
+            
+            // 获取表单数据
+            const id = document.getElementById('api-key-id') ? document.getElementById('api-key-id').value : '';
+            const name = getValue('api-key-name');
+            const exchange = 'OKX'; // 强制默认为 OKX
+            const apiKey = getValue('api-key-key');
+            const secretKey = document.getElementById('api-key-secret') ? document.getElementById('api-key-secret').value : '';
+            const passphrase = document.getElementById('api-key-passphrase') ? document.getElementById('api-key-passphrase').value : '';
+            
+            const simEl = document.getElementById('api-key-simulation');
+            const simulation = simEl ? simEl.checked : false;
+            
+            const notes = getValue('api-key-notes');
+            
+            // 基本验证
+            if (!name) {
+                showToast('请输入 API 密钥名称', 'error');
+                if (submitBtn.tagName === 'BUTTON') {
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+                return;
+            }
+            
+            if (!apiKey) {
+                showToast('请输入 API Key', 'error');
+                if (submitBtn.tagName === 'BUTTON') {
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+                return;
+            }
+            
+            // 如果是新建，则需要验证所有字段
+            if (!id) {
+                if (!secretKey) {
+                    showToast('请输入 Secret Key', 'error');
+                    if (submitBtn.tagName === 'BUTTON') {
+                        submitBtn.innerHTML = originalText;
+                        submitBtn.disabled = false;
+                    }
+                    return;
+                }
+                
+                if (!passphrase) {
+                    showToast('请输入 Passphrase', 'error');
+                    if (submitBtn.tagName === 'BUTTON') {
+                        submitBtn.innerHTML = originalText;
+                        submitBtn.disabled = false;
+                    }
+                    return;
+                }
+            }
+            
+            // 如果是编辑且填写了密码，则需要验证密码
+            if (id && (secretKey || passphrase)) {
+                if (!secretKey) {
+                    showToast('请输入 Secret Key', 'error');
+                    if (submitBtn.tagName === 'BUTTON') {
+                        submitBtn.innerHTML = originalText;
+                        submitBtn.disabled = false;
+                    }
+                    return;
+                }
+                
+                if (!passphrase) {
+                    showToast('请输入 Passphrase', 'error');
+                    if (submitBtn.tagName === 'BUTTON') {
+                        submitBtn.innerHTML = originalText;
+                        submitBtn.disabled = false;
+                    }
+                    return;
+                }
+            }
+            
+            // 收集表单数据
+            const data = {
+                name: name,
+                exchange: exchange,
+                api_key: apiKey,
+                secret_key: secretKey,
+                passphrase: passphrase,
+                is_simulation: simulation,
+                notes: notes
+            };
+            
+            // 获取 CSRF token
+            const csrfToken = getCSRFToken();
+            
+            // 发送请求
+            const url = id ? `/api/api_key/${id}` : '/api/api_key';
+            const method = id ? 'PUT' : 'POST';
+            
+            fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => {
+                if (!response.ok) {
+                    return response.text().then(text => {
+                        throw new Error(`HTTP Error: ${response.status} - ${text}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(result => {
+                if (result.success) {
+                    closeApiKeyModal();
+                    location.reload();
+                } else {
+                    showToast('保存失败：' + result.message, 'error');
+                    // 恢复按钮状态
+                    if (submitBtn.tagName === 'BUTTON') {
+                        submitBtn.innerHTML = originalText;
+                        submitBtn.disabled = false;
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error saving API key:', error);
+                showToast('保存失败：' + error.message, 'error');
+                // 恢复按钮状态
+                if (submitBtn.tagName === 'BUTTON') {
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+            });
+        } catch (err) {
+            console.error('Form submission error:', err);
+            showToast('表单提交出错：' + err.message, 'error');
+        }
+    });
+</script>
+{% endblock %}

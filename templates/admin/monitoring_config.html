@@ -1,0 +1,991 @@
+{% extends "admin/base.html" %}
+
+{% block title %}监控配置管理 - 管理员后台{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-base-content flex items-center gap-3">
+                <div class="p-3 bg-gradient-to-br from-blue-500 to-blue-600 rounded-xl shadow-lg shadow-blue-500/30 text-white">
+                    <i class="fas fa-chart-line text-xl"></i>
+                </div>
+                监控配置管理
+            </h1>
+            <p class="text-base-content/50 mt-2 ml-1">实时监控系统各项组件的运行状态与配置参数</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            <div class="flex items-center bg-base-100 rounded-xl shadow-sm px-4 py-2 border border-blue-50">
+                <div class="flex flex-col items-end mr-4 border-r border-gray-100 pr-4">
+                    <span class="text-xs text-gray-400 uppercase tracking-wider">监控状态</span>
+                    <span class="font-bold text-sm text-blue-600">{{ monitoring_status }}</span>
+                </div>
+                <div class="flex flex-col items-end">
+                    <span class="text-xs text-gray-400 uppercase tracking-wider">最后更新</span>
+                    <span class="font-bold text-sm text-base-content">{{ last_update }}</span>
+                </div>
+            </div>
+            <button onclick="refreshMonitoringStatus()" class="btn btn-primary gap-2 shadow-lg shadow-blue-500/30 hover:-translate-y-0.5 transition-all">
+                <i class="fas fa-sync-alt"></i> 刷新状态
+            </button>
+        </div>
+    </div>
+
+    <!-- 监控组件状态概览 -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+        <!-- Prometheus状态 -->
+        <div class="card bg-base-100 border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 group">
+            <div class="card-body p-6 relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                    <i class="fas fa-chart-line text-6xl text-red-500"></i>
+                </div>
+                <div class="flex justify-between items-start z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="p-3 rounded-lg bg-red-500/10 text-red-600 group-hover:scale-110 transition-transform duration-300">
+                            <i class="fas fa-chart-line text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-base-content">Prometheus</h3>
+                            <p class="text-xs text-base-content/50">指标收集</p>
+                        </div>
+                    </div>
+                    <div id="prometheusStatus" class="badge badge-success badge-xs animate-pulse"></div>
+                </div>
+                
+                <div class="mt-6 space-y-3 z-10 relative">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">目标数量</span>
+                        <span id="prometheusTargets" class="font-mono font-bold text-base-content">4</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">采集间隔</span>
+                        <span id="prometheusInterval" class="font-mono font-bold text-base-content">15s</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">存储时长</span>
+                        <span class="font-mono font-bold text-base-content">15d</span>
+                    </div>
+                </div>
+                
+                <div class="card-actions justify-end mt-4 pt-4 border-t border-gray-50 z-10">
+                    <button onclick="openPrometheusConfig()" class="btn btn-ghost btn-xs text-blue-600 hover:bg-blue-500/10">配置</button>
+                    <button onclick="restartPrometheus()" class="btn btn-ghost btn-xs text-yellow-600 hover:bg-yellow-500/10">重启</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grafana状态 -->
+        <div class="card bg-base-100 border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 group">
+            <div class="card-body p-6 relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                    <i class="fas fa-chart-bar text-6xl text-orange-500"></i>
+                </div>
+                <div class="flex justify-between items-start z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="p-3 rounded-lg bg-orange-50 text-orange-600 group-hover:scale-110 transition-transform duration-300">
+                            <i class="fas fa-chart-bar text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-base-content">Grafana</h3>
+                            <p class="text-xs text-base-content/50">数据可视化</p>
+                        </div>
+                    </div>
+                    <div id="grafanaStatus" class="badge badge-success badge-xs animate-pulse"></div>
+                </div>
+                
+                <div class="mt-6 space-y-3 z-10 relative">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">仪表板</span>
+                        <span id="grafanaDashboards" class="font-mono font-bold text-base-content">3</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">数据源</span>
+                        <span id="grafanaDatasources" class="font-mono font-bold text-base-content">1</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">用户</span>
+                        <span class="font-mono font-bold text-base-content">1</span>
+                    </div>
+                </div>
+                
+                <div class="card-actions justify-end mt-4 pt-4 border-t border-gray-50 z-10">
+                    <button onclick="openGrafana()" class="btn btn-ghost btn-xs text-blue-600 hover:bg-blue-500/10">访问</button>
+                    <button onclick="openGrafanaConfig()" class="btn btn-ghost btn-xs text-base-content/70 hover:bg-gray-100">配置</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alertmanager状态 -->
+        <div class="card bg-base-100 border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 group">
+            <div class="card-body p-6 relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                    <i class="fas fa-bell text-6xl text-yellow-500"></i>
+                </div>
+                <div class="flex justify-between items-start z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="p-3 rounded-lg bg-yellow-500/10 text-yellow-600 group-hover:scale-110 transition-transform duration-300">
+                            <i class="fas fa-bell text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-base-content">Alerts</h3>
+                            <p class="text-xs text-base-content/50">告警管理</p>
+                        </div>
+                    </div>
+                    <div id="alertmanagerStatus" class="badge badge-success badge-xs animate-pulse"></div>
+                </div>
+                
+                <div class="mt-6 space-y-3 z-10 relative">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">活跃告警</span>
+                        <span id="activeAlerts" class="font-mono font-bold text-base-content">0</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">告警规则</span>
+                        <span id="alertRules" class="font-mono font-bold text-base-content">15</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">静默规则</span>
+                        <span class="font-mono font-bold text-base-content">0</span>
+                    </div>
+                </div>
+                
+                <div class="card-actions justify-end mt-4 pt-4 border-t border-gray-50 z-10">
+                    <button onclick="openAlertmanagerConfig()" class="btn btn-ghost btn-xs text-blue-600 hover:bg-blue-500/10">配置</button>
+                    <button onclick="viewAlerts()" class="btn btn-ghost btn-xs text-red-600 hover:bg-red-500/10">告警</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Redis状态 -->
+        <div class="card bg-base-100 border border-gray-100 shadow-sm hover:shadow-xl transition-all duration-300 group">
+            <div class="card-body p-6 relative overflow-hidden">
+                <div class="absolute top-0 right-0 p-4 opacity-10 group-hover:opacity-20 transition-opacity">
+                    <i class="fas fa-database text-6xl text-green-500"></i>
+                </div>
+                <div class="flex justify-between items-start z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="p-3 rounded-lg bg-green-500/10 text-green-600 group-hover:scale-110 transition-transform duration-300">
+                            <i class="fas fa-database text-xl"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-base-content">Redis</h3>
+                            <p class="text-xs text-base-content/50">缓存服务</p>
+                        </div>
+                    </div>
+                    <div id="redisStatus" class="badge badge-success badge-xs animate-pulse"></div>
+                </div>
+                
+                <div class="mt-6 space-y-3 z-10 relative">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">内存使用</span>
+                        <span id="redisMemory" class="font-mono font-bold text-base-content">12.5MB</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">连接数</span>
+                        <span id="redisConnections" class="font-mono font-bold text-base-content">3</span>
+                    </div>
+                    <div class="flex justify-between text-sm">
+                        <span class="text-base-content/50">命中率</span>
+                        <span id="redisHitRate" class="font-mono font-bold text-base-content">85.2%</span>
+                    </div>
+                </div>
+                
+                <div class="card-actions justify-end mt-4 pt-4 border-t border-gray-50 z-10">
+                    <button onclick="openRedisConfig()" class="btn btn-ghost btn-xs text-blue-600 hover:bg-blue-500/10">配置</button>
+                    <button onclick="flushRedis()" class="btn btn-ghost btn-xs text-red-600 hover:bg-red-500/10">清空</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 配置管理区域 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <!-- Prometheus配置 -->
+        <div class="card bg-base-100 border border-gray-100 shadow-sm">
+            <div class="card-body p-0">
+                <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-base-200/50">
+                    <h2 class="text-lg font-bold text-base-content flex items-center gap-2">
+                        <i class="fas fa-code text-blue-500"></i>
+                        Prometheus配置
+                    </h2>
+                    <div class="flex space-x-2">
+                        <button onclick="editPrometheusConfig()" class="btn btn-xs btn-outline btn-primary">
+                            <i class="fas fa-edit mr-1"></i>编辑
+                        </button>
+                        <button onclick="reloadPrometheus()" class="btn btn-xs btn-outline btn-success">
+                            <i class="fas fa-sync-alt mr-1"></i>重载
+                        </button>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <div class="mockup-code bg-gray-800 text-gray-100 text-xs mb-4 shadow-inner custom-scrollbar" style="max-height: 300px; overflow-y: auto;">
+                        <pre id="prometheusConfigPreview" class="px-4 py-2"><code># Prometheus配置预览
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+  - job_name: 'trading-system'
+    static_configs:
+      - targets: ['app:5000']
+  - job_name: 'redis'
+    static_configs:
+      - targets: ['redis:6379']
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets: ['node-exporter:9100']</code></pre>
+                    </div>
+                    <div class="grid grid-cols-2 gap-4 text-sm bg-blue-500/10/50 p-4 rounded-xl border border-blue-50">
+                        <div class="flex justify-between">
+                            <span class="text-base-content/50">采集目标</span>
+                            <span class="font-mono font-bold text-base-content" id="prometheusTargetsCount">4</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-base-content/50">存储保留</span>
+                            <span class="font-mono font-bold text-base-content">15d</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-base-content/50">采集间隔</span>
+                            <span class="font-mono font-bold text-base-content">15s</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-base-content/50">评估间隔</span>
+                            <span class="font-mono font-bold text-base-content">15s</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Grafana配置 -->
+        <div class="card bg-base-100 border border-gray-100 shadow-sm">
+            <div class="card-body p-0">
+                <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-base-200/50">
+                    <h2 class="text-lg font-bold text-base-content flex items-center gap-2">
+                        <i class="fas fa-tachometer-alt text-orange-500"></i>
+                        Grafana配置
+                    </h2>
+                    <div class="flex space-x-2">
+                        <button onclick="openGrafana()" class="btn btn-xs btn-outline btn-primary">
+                            <i class="fas fa-external-link-alt mr-1"></i>访问面板
+                        </button>
+                        <button onclick="editGrafanaConfig()" class="btn btn-xs btn-outline">
+                            <i class="fas fa-cog mr-1"></i>数据源
+                        </button>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="stat bg-base-200 rounded-xl p-3">
+                            <div class="stat-title text-xs">默认数据源</div>
+                            <div class="stat-value text-lg text-primary">Prometheus</div>
+                        </div>
+                        <div class="stat bg-base-200 rounded-xl p-3">
+                            <div class="stat-title text-xs">仪表板数量</div>
+                            <div class="stat-value text-lg">3</div>
+                        </div>
+                        <div class="stat bg-base-200 rounded-xl p-3">
+                            <div class="stat-title text-xs">访问地址</div>
+                            <div class="stat-value text-sm text-blue-600 truncate">localhost:3000</div>
+                        </div>
+                        <div class="stat bg-base-200 rounded-xl p-3">
+                            <div class="stat-title text-xs">默认用户</div>
+                            <div class="stat-value text-lg">admin</div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-base-100 border border-gray-100 rounded-xl overflow-hidden">
+                        <div class="px-4 py-2 bg-base-200 border-b border-gray-100 font-semibold text-xs text-base-content/50 uppercase tracking-wider">
+                            可用仪表板
+                        </div>
+                        <ul class="divide-y divide-gray-100">
+                            <li class="flex justify-between items-center px-4 py-3 hover:bg-base-200 transition-colors">
+                                <span class="text-sm text-base-content">系统监控总览</span>
+                                <span class="badge badge-success badge-sm badge-outline">已启用</span>
+                            </li>
+                            <li class="flex justify-between items-center px-4 py-3 hover:bg-base-200 transition-colors">
+                                <span class="text-sm text-base-content">交易性能分析</span>
+                                <span class="badge badge-success badge-sm badge-outline">已启用</span>
+                            </li>
+                            <li class="flex justify-between items-center px-4 py-3 hover:bg-base-200 transition-colors">
+                                <span class="text-sm text-base-content">Redis缓存监控</span>
+                                <span class="badge badge-success badge-sm badge-outline">已启用</span>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alertmanager配置 -->
+        <div class="card bg-base-100 border border-gray-100 shadow-sm">
+            <div class="card-body p-0">
+                <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-base-200/50">
+                    <h2 class="text-lg font-bold text-base-content flex items-center gap-2">
+                        <i class="fas fa-exclamation-circle text-yellow-500"></i>
+                        告警规则管理
+                    </h2>
+                    <div class="flex space-x-2">
+                        <button onclick="editAlertRules()" class="btn btn-xs btn-outline btn-primary">
+                            <i class="fas fa-edit mr-1"></i>编辑规则
+                        </button>
+                        <button onclick="testAlertRules()" class="btn btn-xs btn-outline btn-warning">
+                            <i class="fas fa-vial mr-1"></i>测试规则
+                        </button>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <div class="stats shadow w-full mb-6 border border-gray-100">
+                        <div class="stat place-items-center py-2">
+                            <div class="stat-title text-xs">系统告警</div>
+                            <div class="stat-value text-lg">5</div>
+                        </div>
+                        <div class="stat place-items-center py-2">
+                            <div class="stat-title text-xs">应用告警</div>
+                            <div class="stat-value text-lg">4</div>
+                        </div>
+                        <div class="stat place-items-center py-2">
+                            <div class="stat-title text-xs">Redis</div>
+                            <div class="stat-value text-lg">3</div>
+                        </div>
+                        <div class="stat place-items-center py-2">
+                            <div class="stat-title text-xs">交易</div>
+                            <div class="stat-value text-lg">3</div>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-3">
+                        <div class="alert alert-error shadow-sm py-2">
+                            <i class="fas fa-exclamation-circle"></i>
+                            <div>
+                                <h3 class="font-bold text-sm">HighCPUUsage</h3>
+                                <div class="text-xs">CPU使用率超过80%</div>
+                            </div>
+                            <div class="badge badge-error badge-outline badge-sm">警告</div>
+                        </div>
+                        <div class="alert alert-warning shadow-sm py-2">
+                            <i class="fas fa-exclamation-triangle"></i>
+                            <div>
+                                <h3 class="font-bold text-sm">HighMemoryUsage</h3>
+                                <div class="text-xs">内存使用率超过85%</div>
+                            </div>
+                            <div class="badge badge-warning badge-outline badge-sm">警告</div>
+                        </div>
+                        <div class="alert alert-success shadow-sm py-2 bg-green-500/10 border-green-200 text-green-800">
+                            <i class="fas fa-check-circle text-green-600"></i>
+                            <div>
+                                <h3 class="font-bold text-sm">HighErrorRate</h3>
+                                <div class="text-xs">应用错误率超过5%</div>
+                            </div>
+                            <div class="badge badge-success badge-outline badge-sm">严重</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Redis配置 -->
+        <div class="card bg-base-100 border border-gray-100 shadow-sm">
+            <div class="card-body p-0">
+                <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-base-200/50">
+                    <h2 class="text-lg font-bold text-base-content flex items-center gap-2">
+                        <i class="fas fa-database text-green-500"></i>
+                        Redis配置管理
+                    </h2>
+                    <div class="flex space-x-2">
+                        <button onclick="openRedisConfig()" class="btn btn-xs btn-outline btn-primary">
+                            <i class="fas fa-cog mr-1"></i>配置
+                        </button>
+                        <button onclick="flushRedis()" class="btn btn-xs btn-outline btn-error">
+                            <i class="fas fa-trash mr-1"></i>清空缓存
+                        </button>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <div class="grid grid-cols-2 gap-4 mb-6">
+                        <div class="bg-base-200 rounded-xl p-4 border border-gray-100">
+                            <h4 class="font-bold text-base-content mb-3 text-xs uppercase tracking-wider">连接信息</h4>
+                            <div class="space-y-2 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-base-content/50">主机</span>
+                                    <span class="font-mono font-bold text-base-content">localhost</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-base-content/50">端口</span>
+                                    <span class="font-mono font-bold text-base-content">6379</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-base-content/50">数据库</span>
+                                    <span class="font-mono font-bold text-base-content">0</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-base-200 rounded-xl p-4 border border-gray-100">
+                            <h4 class="font-bold text-base-content mb-3 text-xs uppercase tracking-wider">性能统计</h4>
+                            <div class="space-y-2 text-sm">
+                                <div class="flex justify-between">
+                                    <span class="text-base-content/50">命中率</span>
+                                    <span class="font-mono font-bold text-green-600" id="redisStatsHitRate">85.2%</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-base-content/50">缓存项</span>
+                                    <span class="font-mono font-bold text-base-content" id="redisStatsKeys">128</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-base-content/50">内存</span>
+                                    <span class="font-mono font-bold text-base-content" id="redisStatsMemory">12.5 MB</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-yellow-500/10 border border-yellow-100 rounded-xl p-4">
+                        <h4 class="font-bold text-yellow-800 mb-3 text-xs uppercase tracking-wider flex items-center gap-2">
+                            <i class="fas fa-tools"></i> 缓存管理操作
+                        </h4>
+                        <div class="grid grid-cols-2 gap-2 text-sm">
+                            <button onclick="clearUserCache()" class="btn btn-sm bg-base-100 border-yellow-200 text-yellow-800 hover:bg-yellow-100 hover:border-yellow-300 w-full justify-start">
+                            清空用户缓存
+                        </button>
+                        <button onclick="clearStrategyCache()" class="bg-blue-600 text-white px-3 py-2 rounded hover:bg-blue-700">
+                            清空策略缓存
+                        </button>
+                        <button onclick="clearQueryCache()" class="bg-blue-600 text-white px-3 py-2 rounded hover:bg-blue-700">
+                            清空查询缓存
+                        </button>
+                        <button onclick="resetCacheStats()" class="bg-gray-600 text-white px-3 py-2 rounded hover:bg-gray-700">
+                            重置统计
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 快速操作面板 -->
+    <div class="bg-base-100 rounded-lg shadow-md overflow-hidden mt-8">
+        <div class="px-6 py-4 border-b border-base-200">
+            <h2 class="text-xl font-semibold text-base-content">快速操作</h2>
+        </div>
+        <div class="p-6">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <button onclick="restartAllMonitoring()" class="bg-yellow-600 text-white px-4 py-3 rounded-md hover:bg-yellow-700 transition-colors flex items-center justify-center">
+                    <i class="fas fa-redo-alt mr-2"></i>重启所有监控
+                </button>
+                <button onclick="backupMonitoringConfig()" class="bg-green-600 text-white px-4 py-3 rounded-md hover:bg-green-700 transition-colors flex items-center justify-center">
+                    <i class="fas fa-download mr-2"></i>备份配置
+                </button>
+                <button onclick="restoreMonitoringConfig()" class="bg-blue-600 text-white px-4 py-3 rounded-md hover:bg-blue-700 transition-colors flex items-center justify-center">
+                    <i class="fas fa-upload mr-2"></i>恢复配置
+                </button>
+                <button onclick="exportMonitoringData()" class="bg-purple-600 text-white px-4 py-3 rounded-md hover:bg-purple-700 transition-colors flex items-center justify-center">
+                    <i class="fas fa-file-export mr-2"></i>导出数据
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 配置编辑模态框 -->
+<div id="configModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center hidden z-50">
+    <div class="bg-base-100 rounded-lg shadow-xl w-11/12 max-w-4xl max-h-90vh overflow-hidden">
+        <div class="px-6 py-4 border-b border-base-200 flex justify-between items-center">
+            <h3 class="text-xl font-semibold text-base-content" id="modalTitle">编辑配置</h3>
+            <button onclick="closeModal()" class="text-gray-400 hover:text-base-content/70">
+                <i class="fas fa-times text-xl"></i>
+            </button>
+        </div>
+        <div class="p-6 overflow-y-auto max-h-96">
+            <textarea id="configEditor" class="w-full h-64 font-mono text-sm border border-base-300 rounded-md p-4 focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
+        </div>
+        <div class="px-6 py-4 border-t border-base-200 flex justify-end space-x-3">
+            <button onclick="closeModal()" class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700">
+                取消
+            </button>
+            <button onclick="saveConfig()" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700">
+                保存配置
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentConfigType = '';
+let autoRefreshInterval = null;
+// Get CSRF token from meta tag
+const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+// 刷新监控状态
+function refreshMonitoringStatus() {
+    fetch('/api/admin/monitoring-status')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                updateMonitoringStatus(data.status);
+            }
+        })
+        .catch(error => {
+            console.error('刷新监控状态失败:', error);
+        });
+}
+
+// 更新监控状态显示
+function updateMonitoringStatus(status) {
+    // 更新组件状态指示器
+    document.getElementById('prometheusStatus').className = `w-3 h-3 rounded-full ${status.prometheus === 'running' ? 'bg-green-500' : 'bg-red-500'}`;
+    document.getElementById('grafanaStatus').className = `w-3 h-3 rounded-full ${status.grafana === 'running' ? 'bg-green-500' : 'bg-red-500'}`;
+    document.getElementById('alertmanagerStatus').className = `w-3 h-3 rounded-full ${status.alertmanager === 'running' ? 'bg-green-500' : 'bg-red-500'}`;
+    document.getElementById('redisStatus').className = `w-3 h-3 rounded-full ${status.redis === 'running' ? 'bg-green-500' : 'bg-red-500'}`;
+
+    // 更新统计信息
+    if (status.prometheus) {
+        document.getElementById('prometheusTargets').textContent = status.prometheus.targets || 4;
+        document.getElementById('prometheusTargetsCount').textContent = status.prometheus.targets || 4;
+    }
+    
+    if (status.grafana) {
+        document.getElementById('grafanaDashboards').textContent = status.grafana.dashboards || 3;
+        document.getElementById('grafanaDatasources').textContent = status.grafana.datasources || 1;
+    }
+    
+    if (status.alertmanager) {
+        document.getElementById('activeAlerts').textContent = status.alertmanager.active_alerts || 0;
+        document.getElementById('alertRules').textContent = status.alertmanager.rules || 15;
+    }
+    
+    if (status.redis) {
+        document.getElementById('redisMemory').textContent = status.redis.memory || '12.5 MB';
+        document.getElementById('redisConnections').textContent = status.redis.connections || 3;
+        document.getElementById('redisHitRate').textContent = status.redis.hit_rate || '85.2%';
+        document.getElementById('redisStatsHitRate').textContent = status.redis.hit_rate || '85.2%';
+        document.getElementById('redisStatsKeys').textContent = status.redis.keys || 128;
+        document.getElementById('redisStatsMemory').textContent = status.redis.memory || '12.5 MB';
+    }
+}
+
+// 打开配置编辑模态框
+function openConfigModal(title, content, type) {
+    currentConfigType = type;
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('configEditor').value = content;
+    document.getElementById('configModal').classList.remove('hidden');
+}
+
+function closeModal() {
+    document.getElementById('configModal').classList.add('hidden');
+    currentConfigType = '';
+}
+
+// Prometheus相关操作
+function openPrometheusConfig() {
+    fetch('/api/admin/prometheus-config')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                openConfigModal('编辑 Prometheus 配置', data.config, 'prometheus');
+            }
+        })
+        .catch(error => {
+            console.error('获取Prometheus配置失败:', error);
+            alert('获取配置失败');
+        });
+}
+
+function editPrometheusConfig() {
+    openPrometheusConfig();
+}
+
+function reloadPrometheus() {
+    if (confirm('确定要重载Prometheus配置吗？')) {
+        fetch('/api/admin/reload-prometheus', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Prometheus配置重载成功');
+                } else {
+                    alert('重载失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('重载Prometheus失败:', error);
+                alert('重载失败');
+            });
+    }
+}
+
+function restartPrometheus() {
+    if (confirm('确定要重启Prometheus服务吗？')) {
+        fetch('/api/admin/restart-prometheus', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Prometheus重启命令已发送');
+                } else {
+                    alert('重启失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('重启Prometheus失败:', error);
+                alert('重启失败');
+            });
+    }
+}
+
+// Grafana相关操作
+function openGrafana() {
+    window.open('http://localhost:3000', '_blank');
+}
+
+function openGrafanaConfig() {
+    fetch('/api/admin/grafana-config')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                openConfigModal('编辑 Grafana 数据源配置', data.config, 'grafana');
+            }
+        })
+        .catch(error => {
+            console.error('获取Grafana配置失败:', error);
+            alert('获取配置失败');
+        });
+}
+
+function editGrafanaConfig() {
+    openGrafanaConfig();
+}
+
+// Alertmanager相关操作
+function openAlertmanagerConfig() {
+    fetch('/api/admin/alertmanager-config')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                openConfigModal('编辑 Alertmanager 配置', data.config, 'alertmanager');
+            }
+        })
+        .catch(error => {
+            console.error('获取Alertmanager配置失败:', error);
+            alert('获取配置失败');
+        });
+}
+
+function viewAlerts() {
+    fetch('/api/admin/active-alerts')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                let alertContent = data.alerts.map(alert => 
+                    `[${alert.severity}] ${alert.name}: ${alert.description}\n状态: ${alert.state}\n时间: ${alert.activeAt}`
+                ).join('\n\n');
+                openConfigModal('活跃告警列表', alertContent, 'alerts');
+            }
+        })
+        .catch(error => {
+            console.error('获取告警列表失败:', error);
+            alert('获取告警列表失败');
+        });
+}
+
+function editAlertRules() {
+    fetch('/api/admin/alert-rules')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                openConfigModal('编辑告警规则', data.rules, 'alert-rules');
+            }
+        })
+        .catch(error => {
+            console.error('获取告警规则失败:', error);
+            alert('获取告警规则失败');
+        });
+}
+
+function testAlertRules() {
+    if (confirm('确定要测试告警规则吗？这将触发测试告警。')) {
+        fetch('/api/admin/test-alert-rules', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('告警规则测试已触发');
+                } else {
+                    alert('测试失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('测试告警规则失败:', error);
+                alert('测试失败');
+            });
+    }
+}
+
+// Redis相关操作
+function openRedisConfig() {
+    fetch('/api/admin/redis-config')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                openConfigModal('编辑 Redis 配置', JSON.stringify(data.config, null, 2), 'redis');
+            }
+        })
+        .catch(error => {
+            console.error('获取Redis配置失败:', error);
+            alert('获取配置失败');
+        });
+}
+
+function flushRedis() {
+    if (confirm('确定要清空Redis所有数据吗？此操作不可逆！')) {
+        fetch('/api/admin/flush-redis', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('Redis数据已清空');
+                    refreshMonitoringStatus();
+                } else {
+                    alert('清空失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('清空Redis失败:', error);
+                alert('清空失败');
+            });
+    }
+}
+
+// 缓存管理操作
+function clearUserCache() {
+    if (confirm('确定要清空用户缓存吗？')) {
+        fetch('/api/admin/clear-user-cache', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`已清除 ${data.deleted_count} 个用户缓存项`);
+                    refreshMonitoringStatus();
+                } else {
+                    alert('清空失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('清空用户缓存失败:', error);
+                alert('清空失败');
+            });
+    }
+}
+
+function clearStrategyCache() {
+    if (confirm('确定要清空策略缓存吗？')) {
+        fetch('/api/admin/clear-strategy-cache', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`已清除 ${data.deleted_count} 个策略缓存项`);
+                    refreshMonitoringStatus();
+                } else {
+                    alert('清空失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('清空策略缓存失败:', error);
+                alert('清空失败');
+            });
+    }
+}
+
+function clearQueryCache() {
+    if (confirm('确定要清空查询缓存吗？')) {
+        fetch('/api/admin/clear-query-cache', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(`已清除 ${data.deleted_count} 个查询缓存项`);
+                    refreshMonitoringStatus();
+                } else {
+                    alert('清空失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('清空查询缓存失败:', error);
+                alert('清空失败');
+            });
+    }
+}
+
+function resetCacheStats() {
+    if (confirm('确定要重置缓存统计吗？')) {
+        fetch('/api/admin/reset-cache-stats', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('缓存统计已重置');
+                    refreshMonitoringStatus();
+                } else {
+                    alert('重置失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('重置缓存统计失败:', error);
+                alert('重置失败');
+            });
+    }
+}
+
+// 快速操作
+function restartAllMonitoring() {
+    if (confirm('确定要重启所有监控服务吗？这可能会暂时中断监控数据收集。')) {
+        fetch('/api/admin/restart-all-monitoring', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('所有监控服务重启命令已发送');
+                } else {
+                    alert('重启失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('重启监控服务失败:', error);
+                alert('重启失败');
+            });
+    }
+}
+
+function backupMonitoringConfig() {
+    if (confirm('确定要备份监控配置吗？')) {
+        fetch('/api/admin/backup-monitoring-config', { 
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert('监控配置备份成功');
+                    if (data.download_url) {
+                        window.open(data.download_url, '_blank');
+                    }
+                } else {
+                    alert('备份失败: ' + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('备份监控配置失败:', error);
+                alert('备份失败');
+            });
+    }
+}
+
+function restoreMonitoringConfig() {
+    alert('恢复配置功能需要上传配置文件，请在后续版本中使用。');
+}
+
+function exportMonitoringData() {
+    fetch('/api/admin/export-monitoring-data')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('监控数据导出成功');
+                if (data.download_url) {
+                    window.open(data.download_url, '_blank');
+                }
+            } else {
+                alert('导出失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('导出监控数据失败:', error);
+            alert('导出失败');
+        });
+}
+
+// 保存配置
+function saveConfig() {
+    const configContent = document.getElementById('configEditor').value;
+    
+    fetch(`/api/admin/save-${currentConfigType}`, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken
+        },
+        body: JSON.stringify({ config: configContent })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('配置保存成功');
+            closeModal();
+            refreshMonitoringStatus();
+        } else {
+            alert('保存失败: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('保存配置失败:', error);
+        alert('保存失败');
+    });
+}
+
+// 页面加载完成后初始化
+document.addEventListener('DOMContentLoaded', function() {
+    // 初始加载监控状态
+    refreshMonitoringStatus();
+    
+    // 设置自动刷新（每30秒）
+    autoRefreshInterval = setInterval(refreshMonitoringStatus, 30000);
+});
+
+// 页面卸载时清理定时器
+window.addEventListener('beforeunload', function() {
+    if (autoRefreshInterval) {
+        clearInterval(autoRefreshInterval);
+    }
+});
+</script>
+{% endblock %}

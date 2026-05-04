@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+
+{% block title %}用户登录{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-base-200 py-12 px-4 sm:px-6 lg:px-8 flex items-center justify-center">
+    <div class="max-w-md w-full space-y-8">
+        <div class="card bg-base-100 shadow-xl rounded-2xl overflow-hidden">
+            <!-- Card header with gradient -->
+            <div class="bg-gradient-to-r from-blue-500 to-indigo-600 p-6 text-center">
+                <div class="mx-auto h-16 w-16 rounded-full bg-base-100/20 flex items-center justify-center backdrop-blur-sm">
+                    <i class="fas fa-user-lock text-white text-2xl"></i>
+                </div>
+                <h2 class="mt-4 text-2xl font-bold text-white">
+                    欢迎回来
+                </h2>
+                <p class="mt-2 text-blue-100">
+                    登录到您的交易账户
+                </p>
+            </div>
+            
+            <div class="card-body p-8">
+                <form class="space-y-6" method="POST" action="{{ url_for('login') }}" id="login-form">
+                    {{ form.hidden_tag() }}
+                    
+                    <div class="form-control">
+                        {{ form.username.label(class="label font-medium text-base-content") }}
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-user text-base-content/50"></i>
+                            </div>
+                            {{ form.username(class="input input-bordered w-full pl-10 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500") }}
+                        </div>
+                        {% if form.username.errors %}
+                            <div class="text-red-500 text-sm mt-1">
+                                {% for error in form.username.errors %}
+                                    <p>{{ error }}</p>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="form-control">
+                        {{ form.password.label(class="label font-medium text-base-content") }}
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fas fa-lock text-base-content/50"></i>
+                            </div>
+                            {{ form.password(class="input input-bordered w-full pl-10 py-3 focus:ring-2 focus:ring-blue-500 focus:border-blue-500") }}
+                        </div>
+                        {% if form.password.errors %}
+                            <div class="text-red-500 text-sm mt-1">
+                                {% for error in form.password.errors %}
+                                    <p>{{ error }}</p>
+                                {% endfor %}
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="flex items-center justify-between">
+                        <div class="form-control">
+                            <label class="cursor-pointer label">
+                                {{ form.remember_me(class="checkbox checkbox-primary") }}
+                                <span class="label-text ml-2 text-base-content/70">{{ form.remember_me.label.text }}</span>
+                            </label>
+                        </div>
+                        
+                        <div class="text-sm">
+                            <a href="#" class="font-medium text-primary hover:text-primary-focus transition-colors duration-200">
+                                忘记密码？
+                            </a>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <button type="submit" class="btn btn-primary w-full py-3 text-lg font-semibold hover:shadow-lg transition-all duration-300" id="login-btn">
+                            <i class="fas fa-sign-in-alt mr-2"></i>安全登录
+                        </button>
+                    </div>
+                </form>
+                
+                <div class="mt-8">
+                    <div class="relative">
+                        <div class="absolute inset-0 flex items-center">
+                            <div class="w-full border-t border-base-200"></div>
+                        </div>
+                        <div class="relative flex justify-center text-sm">
+                            <span class="px-3 bg-base-100 text-base-content/50">
+                                新用户？
+                            </span>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-6">
+                        <a href="{{ url_for('register') }}" class="btn btn-outline w-full py-3 text-lg font-semibold hover:shadow-lg transition-all duration-300">
+                            <i class="fas fa-user-plus mr-2"></i>创建账户
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Security notice -->
+        <div class="text-center text-sm text-base-content/50 mt-6">
+            <i class="fas fa-shield-alt text-blue-500 mr-1"></i>
+            您的信息受到银行级安全保护
+        </div>
+    </div>
+</div>
+
+<!-- Toast notification container -->
+<div id="toast-container" class="fixed top-4 right-4 z-50 space-y-2"></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 表单提交处理
+document.getElementById('login-form').addEventListener('submit', function(e) {
+    const loginBtn = document.getElementById('login-btn');
+    
+    // 显示加载状态
+    CommonUtils.showLoadingState(loginBtn, '正在登录...');
+    
+    // 检查表单数据
+    const username = document.querySelector('input[name="username"]').value;
+    const password = document.querySelector('input[name="password"]').value;
+    
+    if (!username || !password) {
+        e.preventDefault();
+        CommonUtils.showToast('请填写所有必填字段', 'error');
+        CommonUtils.hideLoadingState(loginBtn);
+        return;
+    }
+    
+    if (password.length < 6) {
+        e.preventDefault();
+        CommonUtils.showToast('密码至少需要6个字符', 'error');
+        CommonUtils.hideLoadingState(loginBtn);
+        return;
+    }
+    
+    // 显示成功消息
+    CommonUtils.showToast('正在验证您的凭据，请稍候...', 'info');
+});
+
+document.addEventListener('DOMContentLoaded', function() {
+    const flashedMessagesEl = document.getElementById('flashed-messages');
+    if (!flashedMessagesEl) return;
+    const messages = JSON.parse(flashedMessagesEl.textContent || '[]');
+
+    messages.forEach(([category, message]) => {
+        let toastType = 'info';
+        if (String(category).includes('error')) {
+            toastType = 'error';
+        } else if (String(category).includes('success')) {
+            toastType = 'success';
+        }
+        CommonUtils.showToast(message, toastType);
+    });
+});
+</script>
+
+{% with messages = get_flashed_messages(with_categories=true) %}
+<script type="application/json" id="flashed-messages">{{ messages|tojson }}</script>
+{% endwith %}
+{% endblock %}

@@ -1,0 +1,327 @@
+{% extends "admin/base.html" %}
+
+{% block title %}{% if type.id %}编辑策略类型{% else %}添加策略类型{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-primary">
+                <i class="fas fa-{% if type.id %}edit{% else %}plus-circle{% endif %} mr-3"></i>
+                {% if type.id %}编辑策略类型{% else %}添加策略类型{% endif %}
+            </h1>
+            <p class="text-base-content/70 mt-2">
+                {% if type.id %}修改现有策略类型的详细信息{% else %}创建一个新的策略类型{% endif %}
+            </p>
+        </div>
+        <a href="{{ url_for('admin_strategy_types') }}" class="btn btn-outline btn-primary">
+            <i class="fas fa-arrow-left mr-2"></i>返回策略类型列表
+        </a>
+    </div>
+    
+    <div class="card bg-base-100 shadow-xl border border-base-300">
+        <div class="card-body">
+            <form id="strategyTypeForm" method="POST" action="{% if type.id %}{{ url_for('admin_update_strategy_type', type_id=type.id) }}{% else %}{{ url_for('admin_add_strategy_type') }}{% endif %}">
+                {{ csrf_token() }}
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="form-control w-full">
+                        <label class="label">
+                            <span class="label-text font-semibold">类型名称 <span class="text-error">*</span></span>
+                        </label>
+                        <input 
+                            type="text" 
+                            name="name" 
+                            class="input input-bordered w-full focus:input-primary transition-all duration-300 {% if type.id %}input-info{% endif %}" 
+                            value="{{ type.name or '' }}" 
+                            required 
+                            maxlength="100"
+                            placeholder="请输入策略类型名称">
+                        <label class="label">
+                            <span class="label-text-alt text-info">
+                                <i class="fas fa-info-circle mr-1"></i>
+                                请输入策略类型的名称（最多100个字符）
+                            </span>
+                            {% if type.is_builtin %}
+                            <span class="label-text-alt text-primary ml-4">
+                                <i class="fas fa-star mr-1"></i>
+                                当前为内置策略类型
+                            </span>
+                            {% endif %}
+                        </label>
+                    </div>
+                    
+                    <div class="form-control w-full">
+                        <label class="label">
+                            <span class="label-text font-semibold">状态</span>
+                        </label>
+                        <select name="status" class="select select-bordered w-full focus:select-primary transition-all duration-300">
+                            <option value="active" {% if type.status == 'active' or not type.status %}selected{% endif %}>启用</option>
+                            <option value="inactive" {% if type.status == 'inactive' %}selected{% endif %}>禁用</option>
+                        </select>
+                        <label class="label">
+                            <span class="label-text-alt text-info">
+                                <i class="fas fa-info-circle mr-1"></i>
+                                设置策略类型的可用状态
+                            </span>
+                        </label>
+                    </div>
+                    
+                    <div class="form-control w-full md:col-span-2">
+                        <label class="label">
+                            <span class="label-text font-semibold">策略描述</span>
+                        </label>
+                        <textarea 
+                            name="description" 
+                            class="textarea textarea-bordered w-full focus:textarea-primary transition-all duration-300" 
+                            rows="3" 
+                            maxlength="500"
+                            placeholder="请输入策略类型的详细描述，例如策略原理、适用场景、风险提示等...">{{ type.description.split('\n\n--- 策略代码 ---\n')[0] if type.description and '\n\n--- 策略代码 ---\n' in type.description else type.description or '' }}</textarea>
+                        <div class="label flex justify-between">
+                            <span class="label-text-alt text-info">
+                                <i class="fas fa-info-circle mr-1"></i>
+                                请输入策略类型的详细描述（最多500个字符）
+                            </span>
+                            <span id="descCharCount" class="label-text-alt text-secondary">0/500</span>
+                        </div>
+                    </div>
+
+                    <div class="form-control w-full md:col-span-2">
+                        <label class="label">
+                            <span class="label-text font-semibold">自动交易策略代码 <span class="text-error">*</span></span>
+                        </label>
+                        <textarea 
+                            name="strategy_code" 
+                            class="textarea textarea-bordered w-full font-mono text-sm focus:textarea-primary transition-all duration-300" 
+                            rows="12" 
+                            maxlength="5000"
+                            placeholder="请输入自动交易策略的代码，例如根据K线、指标等生成买卖信号的Python逻辑代码...">{{ type.description.split('\n\n--- 策略代码 ---\n')[1] if type.description and '\n\n--- 策略代码 ---\n' in type.description else '' }}</textarea>
+                        <div class="label flex justify-between">
+                            <span class="label-text-alt text-info">
+                                <i class="fas fa-info-circle mr-1"></i>
+                                这里填写自动交易策略的代码内容，将与该策略类型绑定（最多5000个字符）
+                            </span>
+                            <span id="codeCharCount" class="label-text-alt text-secondary">0/5000</span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="card-actions justify-end mt-8 space-x-4">
+                    <a href="{{ url_for('admin_strategy_types') }}" class="btn btn-outline btn-secondary">
+                        <i class="fas fa-times mr-2"></i>取消
+                    </a>
+                    <button type="submit" class="btn btn-primary hover:btn-accent transition-all duration-300">
+                        <i class="fas fa-save mr-2"></i>{% if type.id %}保存策略类型{% else %}添加策略类型{% endif %}
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 表单验证和字符计数
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.getElementById('strategyTypeForm');
+        const nameInput = document.querySelector('input[name="name"]');
+        const descriptionInput = document.querySelector('textarea[name="description"]');
+        const strategyCodeInput = document.querySelector('textarea[name="strategy_code"]');
+        const descCharCount = document.getElementById('descCharCount');
+        const codeCharCount = document.getElementById('codeCharCount');
+        
+        // 初始化字符计数
+        if (descriptionInput) {
+            descCharCount.textContent = descriptionInput.value.length + '/500';
+            
+            // 实时更新策略描述字符计数
+            descriptionInput.addEventListener('input', function() {
+                descCharCount.textContent = this.value.length + '/500';
+                if (this.value.length > 450) {
+                    descCharCount.classList.add('text-warning');
+                } else {
+                    descCharCount.classList.remove('text-warning');
+                }
+                if (this.value.length > 500) {
+                    descCharCount.classList.add('text-error');
+                } else {
+                    descCharCount.classList.remove('text-error');
+                }
+            });
+        }
+        
+        // 初始化策略代码字符计数
+        if (strategyCodeInput) {
+            codeCharCount.textContent = strategyCodeInput.value.length + '/5000';
+            
+            // 实时更新策略代码字符计数
+            strategyCodeInput.addEventListener('input', function() {
+                codeCharCount.textContent = this.value.length + '/5000';
+                if (this.value.length > 4500) {
+                    codeCharCount.classList.add('text-warning');
+                } else {
+                    codeCharCount.classList.remove('text-warning');
+                }
+                if (this.value.length > 5000) {
+                    codeCharCount.classList.add('text-error');
+                } else {
+                    codeCharCount.classList.remove('text-error');
+                }
+            });
+        }
+        
+        // 表单验证
+        form.addEventListener('submit', function(e) {
+            e.preventDefault(); // 先阻止默认提交
+            
+            // 检查名称是否为空
+            if (!nameInput.value.trim()) {
+                showToast('请输入策略类型名称', 'error');
+                nameInput.focus();
+                // 添加抖动效果
+                nameInput.classList.add('animate-pulse', 'border-error');
+                setTimeout(() => nameInput.classList.remove('animate-pulse', 'border-error'), 1000);
+                return false;
+            }
+            
+            // 检查名称长度
+            if (nameInput.value.length > 100) {
+                showToast('策略类型名称不能超过100个字符', 'error');
+                nameInput.focus();
+                // 添加抖动效果
+                nameInput.classList.add('animate-pulse', 'border-error');
+                setTimeout(() => nameInput.classList.remove('animate-pulse', 'border-error'), 1000);
+                return false;
+            }
+            
+            // 检查策略描述长度
+            if (descriptionInput && descriptionInput.value.length > 500) {
+                showToast('策略描述不能超过500个字符', 'error');
+                descriptionInput.focus();
+                // 添加抖动效果
+                descriptionInput.classList.add('animate-pulse', 'border-error');
+                setTimeout(() => descriptionInput.classList.remove('animate-pulse', 'border-error'), 1000);
+                return false;
+            }
+            
+            // 检查策略代码长度
+            if (strategyCodeInput && strategyCodeInput.value.length > 5000) {
+                showToast('自动交易策略代码不能超过5000个字符', 'error');
+                strategyCodeInput.focus();
+                // 添加抖动效果
+                strategyCodeInput.classList.add('animate-pulse', 'border-error');
+                setTimeout(() => strategyCodeInput.classList.remove('animate-pulse', 'border-error'), 1000);
+                return false;
+            }
+            
+            // 显示确认对话框
+            showConfirmDialog('确定要保存此策略类型吗？').then(function(confirmed) {
+                if (confirmed) {
+                    form.removeEventListener('submit', arguments.callee); // 移除事件监听器
+                    form.submit(); // 提交表单
+                }
+            });
+        });
+        
+        // 输入时清除错误样式
+        nameInput.addEventListener('input', function() {
+            this.classList.remove('animate-pulse', 'border-error');
+        });
+        
+        if (descriptionInput) {
+            descriptionInput.addEventListener('input', function() {
+                this.classList.remove('animate-pulse', 'border-error');
+            });
+        }
+        
+        if (strategyCodeInput) {
+            strategyCodeInput.addEventListener('input', function() {
+                this.classList.remove('animate-pulse', 'border-error');
+            });
+        }
+    });
+    
+    // 简单的toast通知函数
+    function showToast(message, type = 'info') {
+        // 创建toast元素
+        const toast = document.createElement('div');
+        toast.className = `toast toast-top toast-center z-50`;
+        toast.innerHTML = `
+            <div class="alert alert-${type} shadow-lg">
+                <div>
+                    <span>${message}</span>
+                </div>
+            </div>
+        `;
+        
+        // 添加到页面
+        document.body.appendChild(toast);
+        
+        // 3秒后移除
+        setTimeout(() => {
+            toast.remove();
+        }, 3000);
+    }
+    
+    // 确认对话框函数
+    function showConfirmDialog(message) {
+        return new Promise(function(resolve) {
+            // 创建确认对话框元素
+            const dialog = document.createElement('div');
+            dialog.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            dialog.innerHTML = `
+                <div class="bg-base-100 rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-base-content">确认操作</h3>
+                        <button id="closeDialog" class="text-gray-400 hover:text-base-content/50">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-base-content">${message}</p>
+                    </div>
+                    <div class="flex justify-end space-x-3">
+                        <button id="cancelBtn" class="btn btn-outline btn-secondary">
+                            取消
+                        </button>
+                        <button id="confirmBtn" class="btn btn-primary">
+                            确定
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // 添加到页面
+            document.body.appendChild(dialog);
+            
+            // 获取按钮元素
+            const closeDialog = dialog.querySelector('#closeDialog');
+            const cancelBtn = dialog.querySelector('#cancelBtn');
+            const confirmBtn = dialog.querySelector('#confirmBtn');
+            
+            // 关闭对话框函数
+            function closeDialogFunc() {
+                dialog.remove();
+                resolve(false);
+            }
+            
+            // 确认函数
+            function confirmFunc() {
+                dialog.remove();
+                resolve(true);
+            }
+            
+            // 绑定事件
+            closeDialog.addEventListener('click', closeDialogFunc);
+            cancelBtn.addEventListener('click', closeDialogFunc);
+            confirmBtn.addEventListener('click', confirmFunc);
+            
+            // ESC键关闭对话框
+            document.addEventListener('keydown', function keyHandler(e) {
+                if (e.key === 'Escape') {
+                    closeDialogFunc();
+                    document.removeEventListener('keydown', keyHandler);
+                }
+            });
+        });
+    }
+</script>
+{% endblock %}

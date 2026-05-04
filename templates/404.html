@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+
+{% block title %}页面未找到{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center bg-base-200 py-12 px-4 sm:px-6 lg:px-8">
+  <div class="max-w-md w-full space-y-8">
+    <div class="text-center">
+      <h1 class="text-9xl font-bold text-primary">404</h1>
+      <h2 class="mt-6 text-3xl font-extrabold text-base-content">页面未找到</h2>
+      <p class="mt-2 text-lg text-base-content/70">
+        抱歉，您访问的页面不存在或已被移除。
+      </p>
+    </div>
+    
+    <div class="mt-8 bg-base-100 py-8 px-4 shadow sm:rounded-lg sm:px-10">
+      <div class="space-y-6">
+        <div class="flex items-center justify-between">
+          <a href="{{ url_for('index') }}" class="btn btn-primary w-full text-white">
+            返回首页
+          </a>
+        </div>
+        
+        {% if current_user.is_authenticated %}
+        <div class="flex items-center justify-between">
+          <a href="{{ url_for('dashboard') }}" class="btn btn-outline w-full bg-base-100">
+            返回仪表板
+          </a>
+        </div>
+        {% endif %}
+        
+        <div class="flex items-center justify-between">
+          <button onclick="history.back()" class="btn btn-outline w-full bg-base-100">
+            返回上一页
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div class="text-center mt-4">
+      <p class="text-sm text-base-content/50">
+        如果您认为这是一个错误，请联系我们的技术支持团队。
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

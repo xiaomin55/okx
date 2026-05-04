@@ -1,0 +1,1877 @@
+{% extends "base.html" %}
+
+{% block title %}策略管理{% endblock %}
+
+{% block content %}
+<!-- CSRF Token -->
+<input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
+<div class="min-h-screen bg-base-100 py-8">
+    <div class="container mx-auto px-4 max-w-7xl">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 animate-fade-in-down">
+            <div>
+                <h1 class="text-3xl font-bold text-base-content flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary text-xl shadow-sm">
+                        <i class="fas fa-chess-knight"></i>
+                    </div>
+                    交易策略管理
+                </h1>
+                <p class="text-base-content/60 mt-2 ml-14">创建、编辑和管理您的自动化交易策略</p>
+            </div>
+            <div class="flex gap-2">
+                <button id="btn-toggle-all" class="btn btn-outline gap-2 hover:shadow-lg transition-all duration-300 hidden" onclick="handleToggleAllClick()">
+                    <i class="fas fa-sync"></i> <span id="btn-toggle-all-text">检测中...</span>
+                </button>
+                <button class="btn btn-primary hover:shadow-lg hover:scale-105 transition-all duration-300 gap-2 ml-2" onclick="showStrategyModal()">
+                    <i class="fas fa-plus"></i>新建策略
+                </button>
+            </div>
+        </div>
+        
+        <!-- 筛选和排序控件 -->
+        <div class="card bg-base-100 shadow-xl border border-base-200 mb-8 animate-fade-in-up" style="animation-delay: 0.1s;">
+            <div class="card-body p-4 sm:p-6">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div class="flex flex-wrap gap-3 w-full md:w-auto">
+                        <select id="filter-type" class="select select-bordered focus:select-primary w-full md:w-auto" onchange="filterStrategies()">
+                            <option value="">所有类型</option>
+                        </select>
+                        
+                        <select id="filter-status" class="select select-bordered focus:select-primary w-full md:w-auto" onchange="filterStrategies()">
+                            <option value="">所有状态</option>
+                            <option value="active">启用</option>
+                            <option value="inactive">禁用</option>
+                        </select>
+                        
+                        <select id="sort-by" class="select select-bordered focus:select-primary w-full md:w-auto" onchange="sortStrategies()">
+                            <option value="created_at_desc">创建时间(降序)</option>
+                            <option value="created_at_asc">创建时间(升序)</option>
+                            <option value="name_asc">名称(A-Z)</option>
+                            <option value="name_desc">名称(Z-A)</option>
+                        </select>
+                    </div>
+                    
+                    <div class="flex gap-2 w-full md:w-auto justify-end">
+                        <button class="btn btn-ghost hover:bg-base-200" onclick="clearFilters()">
+                            <i class="fas fa-times mr-1"></i>清除筛选
+                        </button>
+                        <button class="btn btn-outline border-base-300 hover:border-primary hover:bg-primary hover:text-white transition-colors" onclick="showPerformanceStats()">
+                            <i class="fas fa-chart-bar mr-1"></i>性能统计
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 策略列表 -->
+        <div id="strategies-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 animate-fade-in-up" style="animation-delay: 0.2s;">
+            {% for strategy in strategies %}
+            {% set params = strategy.get_parameters() %}
+            <div class="strategy-card card bg-base-100 shadow-xl hover:shadow-2xl transition-all duration-300 border border-base-200 group" 
+                 data-type="{{ strategy.strategy_type }}" 
+                 data-status="{{ 'active' if strategy.is_active else 'inactive' }}"
+                 data-created="{{ strategy.created_at.timestamp() }}"
+                 data-name="{{ strategy.name }}">
+                <div class="card-body p-6">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-12 h-12 rounded-xl flex items-center justify-center text-xl shadow-sm transition-transform group-hover:scale-110 duration-300
+                                {{ 'bg-success/10 text-success' if strategy.is_active else 'bg-base-200 text-base-content/40' }}">
+                                <i class="fas fa-{{ 'chart-line' }}"></i>
+                            </div>
+                            <div>
+                                <h2 class="card-title text-base font-bold text-base-content line-clamp-1" title="{{ strategy.name }}">
+                                    {{ strategy.name }}
+                                </h2>
+                                <p class="text-xs text-base-content/60 mt-0.5 line-clamp-1">{{ strategy.description or '无描述' }}</p>
+                            </div>
+                        </div>
+                        {% if strategy.is_active %}
+                            {% if strategy.is_daily_loss_limit_reached %}
+                                <div class="badge badge-warning gap-1 font-medium" title="已达到每日亏损上限，暂停开仓">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-base-100"></span>
+                                    停止开仓
+                                </div>
+                            {% else %}
+                                <div class="badge badge-success gap-1 font-medium">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-base-100 animate-pulse"></span>
+                                    运行中
+                                </div>
+                            {% endif %}
+                        {% else %}
+                            <div class="badge badge-ghost gap-1 font-medium">
+                                <span class="w-1.5 h-1.5 rounded-full bg-base-content/40"></span>
+                                已停止
+                            </div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="bg-base-200/50 rounded-xl p-4 mb-4 grid grid-cols-2 gap-y-3 gap-x-2 text-sm border border-base-200/50">
+                        <div>
+                            <span class="text-base-content/40 text-xs block mb-1">策略类型</span>
+                            <span class="font-medium text-base-content/80">{{ strategy.strategy_type }}</span>
+                        </div>
+                        <div>
+                            <span class="text-base-content/40 text-xs block mb-1">交易对</span>
+                            <span class="font-medium text-base-content/80">{{ params.get('symbol', 'N/A') }}</span>
+                        </div>
+                        <div>
+                            <span class="text-base-content/40 text-xs block mb-1">周期</span>
+                            <div class="flex items-center gap-1">
+                                <i class="far fa-clock text-xs text-base-content/40"></i>
+                                <span class="font-medium text-base-content/80">{{ params.get('kline_interval', '-') }}</span>
+                            </div>
+                        </div>
+                        <div>
+                            <span class="text-base-content/40 text-xs block mb-1">模式</span>
+                            <span class="badge badge-sm badge-outline">{{ '逐仓' if params.get('tdMode') == 'isolated' else '全仓' }}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 mt-auto pt-4 border-t border-base-200">
+                        <button class="btn btn-sm flex-1 {{ 'btn-outline border-base-300 hover:bg-error hover:border-error hover:text-white' if strategy.is_active else 'btn-primary shadow-md hover:shadow-lg' }} action-toggle-strategy gap-2" 
+                                data-id="{{ strategy.id }}"
+                                data-is-active="{{ 'true' if strategy.is_active else 'false' }}">
+                            <i class="fas fa-{{ 'pause' if strategy.is_active else 'play' }}"></i>
+                            {{ '停止' if strategy.is_active else '启动' }}
+                        </button>
+                        <button class="btn btn-sm btn-ghost btn-square action-run-review hover:bg-base-200 hover:text-primary transition-colors" data-id="{{ strategy.id }}" title="手动 AI 复盘">
+                            <i class="fas fa-clipboard-check"></i>
+                        </button>
+                        <button class="btn btn-sm btn-ghost btn-square action-edit-strategy hover:bg-base-200 hover:text-primary transition-colors" data-id="{{ strategy.id }}" title="编辑">
+                            <i class="fas fa-edit"></i>
+                        </button>
+                        <button class="btn btn-sm btn-ghost btn-square text-error/70 hover:bg-error/10 hover:text-error transition-colors action-delete-strategy" data-id="{{ strategy.id }}" title="删除">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+
+            <!-- 添加新策略卡片 -->
+            <div class="card bg-base-100 border-2 border-dashed border-base-300 hover:border-primary hover:bg-primary/5 transition-all duration-300 cursor-pointer min-h-[280px] group" onclick="showStrategyModal()">
+                <div class="card-body items-center justify-center text-center">
+                    <div class="w-16 h-16 rounded-full bg-base-200 group-hover:bg-primary/20 flex items-center justify-center mb-4 transition-colors duration-300">
+                        <i class="fas fa-plus text-2xl text-base-content/40 group-hover:text-primary transition-colors duration-300"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-base-content/60 group-hover:text-primary transition-colors">创建新策略</h3>
+                    <p class="text-sm text-base-content/40 mt-1">配置参数以自动化您的交易</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="mt-10">
+            <div class="card bg-base-100 border border-base-200">
+                <div class="card-body p-6">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-4">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-xl bg-warning/10 flex items-center justify-center text-warning text-lg">
+                                <i class="fas fa-recycle"></i>
+                            </div>
+                            <div>
+                                <h2 class="text-xl font-bold text-base-content">策略回收站</h2>
+                                <p class="text-xs text-base-content/50 mt-1">删除的策略保留 30 天，可随时恢复</p>
+                            </div>
+                        </div>
+                        <div class="badge badge-outline">{{ trashed_strategies|length }} 项</div>
+                    </div>
+
+                    {% if trashed_strategies %}
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {% for item in trashed_strategies %}
+                        {% set strategy = item.strategy %}
+                        <div class="card bg-base-200/50 border border-base-200">
+                            <div class="card-body p-4">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div>
+                                        <div class="font-bold text-base-content line-clamp-1" title="{{ strategy.name }}">{{ strategy.name }}</div>
+                                        <div class="text-xs text-base-content/50 mt-1">{{ strategy.strategy_type }}</div>
+                                    </div>
+                                    <div class="text-right">
+                                        <div class="text-xs text-base-content/50">剩余 {{ item.days_left }} 天</div>
+                                        <div class="text-xs text-base-content/40 mt-1">{{ item.deleted_at.strftime('%m-%d %H:%M') }}</div>
+                                    </div>
+                                </div>
+                                <div class="flex gap-2 mt-4">
+                                    <button class="btn btn-sm btn-primary flex-1" onclick="restoreStrategy('{{ strategy.id }}')">
+                                        <i class="fas fa-undo mr-1"></i>恢复
+                                    </button>
+                                    <button class="btn btn-sm btn-outline btn-error flex-1" onclick="deleteTrashedStrategy('{{ strategy.id }}')">
+                                        <i class="fas fa-trash mr-1"></i>删除
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="flex items-center justify-center py-10 text-base-content/40">
+                        <i class="fas fa-box-open mr-2"></i>回收站为空
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 策略模态框 (Compact & Beautiful Design) -->
+<div id="strategy-modal" class="modal modal-bottom sm:modal-middle">
+    <div class="modal-box w-11/12 max-w-5xl bg-base-100 rounded-xl shadow-2xl p-0 overflow-hidden">
+        <!-- Header -->
+        <div class="bg-base-200 px-6 py-4 flex justify-between items-center border-b border-gray-100">
+            <div class="flex items-center gap-2">
+                <div class="w-1 h-6 bg-blue-600 rounded-full"></div>
+                <h3 class="font-bold text-lg text-base-content" id="modal-title">新建策略</h3>
+            </div>
+            <button class="btn btn-sm btn-circle btn-ghost text-base-content/50 hover:bg-gray-200" onclick="closeStrategyModal()">
+                <i class="fas fa-times"></i>
+            </button>
+        </div>
+
+        <form id="strategy-form" class="flex flex-col h-[80vh] md:h-[75vh]">
+            <input type="hidden" id="strategy-id">
+            
+            <div class="flex-1 flex flex-col md:flex-row overflow-hidden">
+                <!-- 左侧栏：基础配置 (35%) -->
+                <div class="w-full md:w-[35%] bg-base-100 p-6 border-r border-gray-100 space-y-5 overflow-y-auto">
+                    
+                    <!-- 1. 身份与API -->
+                    <div class="space-y-3">
+                        <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider">基础信息</h4>
+                        <div class="form-control">
+                            <input type="text" id="strategy-name" class="input input-bordered input-sm w-full focus:ring-2 focus:ring-blue-500" required placeholder="策略名称" maxlength="20">
+                        </div>
+                        <div class="form-control">
+                            <select id="strategy-api-key" class="select select-bordered select-sm w-full focus:ring-2 focus:ring-blue-500">
+                                <option value="">加载 API 密钥...</option>
+                            </select>
+                        </div>
+                        <div class="form-control">
+                             <select id="strategy-type" class="select select-bordered select-sm w-full focus:ring-2 focus:ring-blue-500" onchange="updateStrategyParams()">
+                                <option value="">加载策略类型...</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="divider my-1"></div>
+
+                    <!-- 2. 标的与周期 -->
+                    <div class="space-y-3">
+                        <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider">交易配置</h4>
+                        <div class="form-control">
+                            <div class="join w-full">
+                                <select id="strategy-pair-select" class="select select-bordered select-sm join-item w-1/3" onchange="updatePairInput()">
+                                    <option value="">常用</option>
+                                    <option value="BTC-USDT">BTC</option>
+                                    <option value="ETH-USDT">ETH</option>
+                                    <option value="SOL-USDT">SOL</option>
+                                    <option value="DOGE-USDT">DOGE</option>
+                                    <option value="custom">自定义</option>
+                                </select>
+                                <input type="text" id="strategy-pair" class="input input-bordered input-sm join-item w-2/3" placeholder="交易对 (如 BTC-USDT)" required>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <select id="kline-interval" class="select select-bordered select-sm w-full">
+                                <option value="1m">1m</option>
+                                <option value="3m">3m</option>
+                                <option value="5m">5m</option>
+                                <option value="15m">15m</option>
+                                <option value="30m">30m</option>
+                                <option value="1h">1h</option>
+                                <option value="4h">4h</option>
+                            </select>
+                            <select id="margin-mode" class="select select-bordered select-sm w-full">
+                                <option value="cross">全仓</option>
+                                <option value="isolated">逐仓</option>
+                            </select>
+                        </div>
+                        <div class="form-control mt-2">
+                            <select id="execution-type" class="select select-bordered select-sm w-full">
+                                <option value="market">市价成交 (Market)</option>
+                                <option value="limit">限价成交 (Limit)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="divider my-1"></div>
+
+                    <!-- 3. 资金管理 -->
+                    <div class="space-y-3">
+                        <h4 class="text-xs font-bold text-gray-400 uppercase tracking-wider">资金管理</h4>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div class="form-control">
+                                <label class="label py-0"><span class="label-text text-xs">投入(U)</span></label>
+                                <input type="number" id="strategy-amount" class="input input-bordered input-sm w-full" step="10" min="10" placeholder="100">
+                            </div>
+                            <div class="form-control">
+                                <label class="label py-0"><span class="label-text text-xs">杠杆(x)</span></label>
+                                <input type="number" id="strategy-leverage" class="input input-bordered input-sm w-full" min="1" max="125" step="1" placeholder="5">
+                            </div>
+                        </div>
+                        <div class="form-control">
+                            <select id="position-mode" class="select select-bordered select-sm w-full">
+                                <option value="both">双向持仓 (Hedge)</option>
+                                <option value="long">仅做多 (Long Only)</option>
+                                <option value="short">仅做空 (Short Only)</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 右侧栏：策略参数 (65%) -->
+                <div class="w-full md:w-[65%] bg-base-200 p-6 space-y-6 overflow-y-auto">
+                    
+                    <!-- 动态参数区域 -->
+                    <div id="strategy-params">
+                        <!-- ML_KERNEL_REGRESSION 策略参数 -->
+                        <div id="ML_KERNEL_REGRESSION-params" class="strategy-param-section hidden bg-base-100 p-5 rounded-xl border border-teal-100 shadow-sm">
+                            <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
+                                <div class="w-8 h-8 rounded-lg bg-teal-100 flex items-center justify-center text-teal-600">
+                                    <i class="fas fa-brain"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-base-content">ML 核回归策略 (短线优化版)</h4>
+                                    <p class="text-xs text-base-content/50">基于高斯核回归的趋势跟踪 + 统计带突破策略</p>
+                                </div>
+                            </div>
+
+                            <div class="alert alert-info shadow-sm mb-4 p-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-info-circle text-info"></i>
+                                    <span>推荐 K 线周期：<strong>5m, 15m</strong>。策略使用核回归估计"公平价格"，价格突破统计带时生成信号。</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <!-- 核心参数 -->
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">回溯窗口 (Length) <span class="text-info">(短线：24)</span></span></label>
+                                    <input type="number" id="ml-length" class="input input-bordered input-sm" value="24" placeholder="24">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">基础带宽 (Bandwidth) <span class="text-info">(短线：3.0)</span></span></label>
+                                    <input type="number" id="ml-bandwidth" class="input input-bordered input-sm" value="3.0" step="0.5" placeholder="3.0">
+                                </div>
+
+                                <!-- ATR 参数 -->
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">ATR 周期 <span class="text-info">(短线：10)</span></span></label>
+                                    <input type="number" id="ml-atr-len" class="input input-bordered input-sm" value="10">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">核均线平滑 <span class="text-info">(短线：2)</span></span></label>
+                                    <input type="number" id="ml-smooth" class="input input-bordered input-sm" value="2">
+                                </div>
+
+                                <!-- 残差带参数 -->
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">残差带回溯长度 <span class="text-info">(短线：24)</span></span></label>
+                                    <input type="number" id="ml-band-len" class="input input-bordered input-sm" value="24">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">残差带乘数 <span class="text-info">(短线：1.0)</span></span></label>
+                                    <input type="number" id="ml-band-mult" class="input input-bordered input-sm" value="1.0" step="0.1" placeholder="1.0">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">残差带平滑 <span class="text-info">(短线：3)</span></span></label>
+                                    <input type="number" id="ml-band-smooth" class="input input-bordered input-sm" value="3">
+                                </div>
+                            </div>
+
+                            <div class="divider my-2"></div>
+
+                            <!-- 自适应带宽开关 -->
+                            <div class="bg-teal-500/10 rounded-lg p-3 border border-teal-100">
+                                <div class="form-control">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="ml-adaptive" class="checkbox checkbox-sm checkbox-info" checked>
+                                        <div>
+                                            <span class="label-text font-bold text-teal-900">🎯 自适应带宽</span>
+                                            <p class="text-xs text-teal-700 mt-0.5">根据市场波动率 (ATR) 动态调整带宽，高波动时更平滑，低波动时更敏感。</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- 止盈止损参数（已移除） -->
+
+                            <div class="form-control mt-2">
+                                <label class="label cursor-pointer justify-start gap-3">
+                                    <input type="checkbox" id="ml-auto-optimize" class="checkbox checkbox-sm checkbox-secondary">
+                                    <span class="label-text text-xs font-medium">AI 每日复盘自动优化</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- HIGH_WIN_RATE 策略参数 -->
+                        <div id="HIGH_WIN_RATE-params" class="strategy-param-section hidden bg-base-100 p-5 rounded-xl border border-green-100 shadow-sm">
+                            <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
+                                <div class="w-8 h-8 rounded-lg bg-green-100 flex items-center justify-center text-green-600">
+                                    <i class="fas fa-chart-pie"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-base-content">高胜率复合策略</h4>
+                                    <p class="text-xs text-base-content/50">结合多时间框架趋势与供需区交易</p>
+                                </div>
+                            </div>
+
+                            <div class="alert alert-info shadow-sm mb-4 p-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-info-circle text-info"></i>
+                                    <span>推荐K线周期: <strong>1h</strong> (入场时机), 策略内部自动分析 4h (趋势确认) 和 1d (大趋势)。</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">短期EMA周期</span></label>
+                                    <input type="number" id="hw-ema-short" class="input input-bordered input-sm" value="9">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">中期EMA周期</span></label>
+                                    <input type="number" id="hw-ema-medium" class="input input-bordered input-sm" value="21">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">长期EMA周期</span></label>
+                                    <input type="number" id="hw-ema-long" class="input input-bordered input-sm" value="50">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">供需区回溯周期</span></label>
+                                    <input type="number" id="hw-sd-lookback" class="input input-bordered input-sm" value="100">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">每日最大交易次数</span></label>
+                                    <input type="number" id="hw-max-daily-trades" class="input input-bordered input-sm" value="3">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">ADX 阈值</span></label>
+                                    <input type="number" id="hw-adx-threshold" class="input input-bordered input-sm" value="18">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">EMA 回踩阈值</span></label>
+                                    <input type="number" id="hw-ema-retest-threshold" class="input input-bordered input-sm" value="0.005" step="0.001">
+                                </div>
+                            </div>
+
+                            <div class="divider my-2"></div>
+
+                            <div class="mt-2">
+                                <div class="form-control">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="hw-boll-filter" class="checkbox checkbox-sm checkbox-success">
+                                        <span class="label-text text-xs text-base-content/70">启用布林带过滤</span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- AI Settings -->
+                            <div class="bg-green-500/10 rounded-lg p-3 border border-green-100">
+                                <div class="form-control">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="hw-enable-ai" class="checkbox checkbox-sm checkbox-success">
+                                        <div>
+                                            <span class="label-text font-bold text-green-900">🤖 启用 AI 增强分析</span>
+                                            <p class="text-xs text-green-700 mt-0.5">使用 AI 确认入场信号，提高胜率。</p>
+                                        </div>
+                                    </label>
+                                </div>
+                                <div class="form-control mt-2">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="hw-auto-optimize" class="checkbox checkbox-sm checkbox-success">
+                                        <div>
+                                            <span class="label-text font-bold text-green-900">⚡ 自动参数优化</span>
+                                            <p class="text-xs text-green-700 mt-0.5">每日自动优化 EMA 和供需区参数。</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- Mean Reversion 策略参数 -->
+                        <div id="MEAN_REVERSION-params" class="strategy-param-section hidden bg-base-100 p-5 rounded-xl border border-purple-100 shadow-sm">
+                            <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
+                                <div class="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center text-purple-600">
+                                    <i class="fas fa-sync-alt"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-base-content">均值回归 (短线优化版)</h4>
+                                    <p class="text-xs text-base-content/50">低买高卖 + 震荡套利 + AI 参数优化</p>
+                                </div>
+                            </div>
+
+                            <div class="alert alert-info shadow-sm mb-4 p-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-info-circle text-info"></i>
+                                    <span>推荐K线周期: <strong>5m</strong>, <strong>15m</strong> 或 <strong>1h</strong>。策略利用 RSI 和布林带捕捉价格回调。</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <!-- RSI 参数 -->
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">RSI 参数 (周期/买/卖) <span class="text-info">(短线：7/25/75)</span></span></label>
+                                    <div class="flex gap-2">
+                                        <input type="number" id="mr-rsi-period" class="input input-bordered input-sm w-1/3" value="7" placeholder="7">
+                                        <input type="number" id="mr-rsi-buy" class="input input-bordered input-sm w-1/3" value="25" placeholder="<25">
+                                        <input type="number" id="mr-rsi-sell" class="input input-bordered input-sm w-1/3" value="75" placeholder=">75">
+                                    </div>
+                                </div>
+
+                                <!-- 布林带参数 -->
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">布林带 (周期/倍数) <span class="text-info">(短线：12/2.0)</span></span></label>
+                                    <div class="flex gap-2">
+                                        <input type="number" id="mr-boll-period" class="input input-bordered input-sm w-2/3" value="12">
+                                        <input type="number" id="mr-boll-std" class="input input-bordered input-sm w-1/3" value="2.0" step="0.1">
+                                    </div>
+                                </div>
+
+                                <!-- 软入场参数 -->
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">软入场带宽比例 <span class="text-info">(0.10)</span></span></label>
+                                    <input type="number" id="mr-soft-band-ratio" class="input input-bordered input-sm" value="0.10" step="0.01">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">软入场偏离阈值 <span class="text-info">(0.002)</span></span></label>
+                                    <input type="number" id="mr-soft-deviation-threshold" class="input input-bordered input-sm" value="0.002" step="0.001">
+                                </div>
+                                
+                                <!-- 趋势过滤器参数 -->
+                                <div class="form-control col-span-1 md:col-span-2">
+                                    <div class="divider text-xs text-gray-400 my-1">趋势过滤设置</div>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div class="form-control">
+                                            <label class="label py-1"><span class="label-text text-xs font-medium">ADX 趋势阈值 <span class="text-info">(20.0)</span></span></label>
+                                            <input type="number" id="mr-adx-threshold" class="input input-bordered input-sm" value="20.0" step="1.0">
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label py-1"><span class="label-text text-xs font-medium">EMA 趋势周期 <span class="text-info">(20)</span></span></label>
+                                            <input type="number" id="mr-ema-trend-period" class="input input-bordered input-sm" value="20">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-control">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="mr-reversal-confirm" class="checkbox checkbox-sm checkbox-success" checked>
+                                        <span class="label-text text-xs font-medium">反转确认</span>
+                                    </label>
+                                </div>
+                                <div class="form-control">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="mr-enable-trend-filter" class="checkbox checkbox-sm checkbox-primary" checked>
+                                        <span class="label-text text-xs font-medium">启用趋势过滤器</span>
+                                    </label>
+                                </div>
+
+                                <!-- 止盈止损参数（已移除） -->
+                            </div>
+
+                            <div class="divider my-2"></div>
+
+                            <!-- AI Settings -->
+                            <div class="bg-purple-500/10 rounded-lg p-3 border border-purple-100">
+                                <div class="form-control">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="mr-auto-optimize" class="checkbox checkbox-sm checkbox-secondary">
+                                        <div>
+                                            <span class="label-text font-bold text-purple-900">⚡ 自动参数优化</span>
+                                            <p class="text-xs text-purple-700 mt-0.5">每日 AI 复盘并自动调整参数以适应最新市场行情。</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- EMA_TRAILING_STOP 策略参数 -->
+                        <div id="EMA_TRAILING_STOP-params" class="strategy-param-section hidden bg-base-100 p-5 rounded-xl border border-orange-100 shadow-sm">
+                            <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
+                                <div class="w-8 h-8 rounded-lg bg-orange-100 flex items-center justify-center text-orange-600">
+                                    <i class="fas fa-chart-line"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-base-content">EMA 交叉追踪止损</h4>
+                                    <p class="text-xs text-base-content/50">EMA 交叉策略配合 ATR 动态止损和追踪止损</p>
+                                </div>
+                            </div>
+
+                            <div class="alert alert-info shadow-sm mb-4 p-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-info-circle text-info"></i>
+                                    <span>推荐 K 线周期：<strong>5m, 15m</strong>。快速 EMA 上穿慢速 EMA 生成多头信号，下穿生成空头信号。</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">快速 EMA 周期</span></label>
+                                    <input type="number" id="ema-fast-len" class="input input-bordered input-sm" value="12">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">慢速 EMA 周期</span></label>
+                                    <input type="number" id="ema-slow-len" class="input input-bordered input-sm" value="26">
+                                </div>
+                                <div class="form-control col-span-2">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="ema-use-atr" class="checkbox checkbox-sm checkbox-warning" checked>
+                                        <div>
+                                            <span class="label-text text-xs font-bold text-orange-900">启用 ATR 动态止损/目标</span>
+                                            <p class="text-xs text-orange-700 mt-0.5">根据市场波动率动态调整止损和目标</p>
+                                        </div>
+                                    </label>
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">ATR 周期</span></label>
+                                    <input type="number" id="ema-atr-len" class="input input-bordered input-sm" value="14">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">止损 ATR 倍数</span></label>
+                                    <input type="number" id="ema-stop-atr-mult" class="input input-bordered input-sm" value="2.0" step="0.1">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">目标 ATR 倍数</span></label>
+                                    <input type="number" id="ema-target-atr-mult" class="input input-bordered input-sm" value="3.0" step="0.1">
+                                </div>
+                                <div class="form-control col-span-2">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="ema-use-heikin-ashi" class="checkbox checkbox-sm checkbox-warning">
+                                        <div>
+                                            <span class="label-text text-xs font-bold text-orange-900">启用平均K线图 (Heikin-Ashi)</span>
+                                            <p class="text-xs text-orange-700 mt-0.5">使用平均K线计算 EMA，减少假信号</p>
+                                        </div>
+                                    </label>
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">平滑次数</span></label>
+                                    <input type="number" id="ema-heikin-smooth" class="input input-bordered input-sm" value="1" min="1" max="5">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">止损百分比 (%) - 禁用 ATR 时</span></label>
+                                    <input type="number" id="ema-stop-pct" class="input input-bordered input-sm" value="2.0" step="0.1">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">盈利目标百分比 (%) - 禁用 ATR 时</span></label>
+                                    <input type="number" id="ema-target-pct" class="input input-bordered input-sm" value="5.0" step="0.1">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">追踪止损比例</span></label>
+                                    <input type="number" id="ema-trail-ratio" class="input input-bordered input-sm" value="0.75" step="0.05">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">最大持仓 K 线数</span></label>
+                                    <input type="number" id="ema-max-holding-bars" class="input input-bordered input-sm" value="48">
+                                </div>
+                            </div>
+
+                            <div class="divider my-2"></div>
+
+                            <div class="bg-orange-500/10 rounded-lg p-3 border border-orange-100">
+                                <div class="form-control">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="ema-auto-optimize" class="checkbox checkbox-sm checkbox-warning">
+                                        <div>
+                                            <span class="label-text font-bold text-orange-900">⚡ 自动参数优化</span>
+                                            <p class="text-xs text-orange-700 mt-0.5">每日 AI 复盘并自动调整参数。</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- SMI_MOMENTUM 策略参数 -->
+                        <div id="SMI_MOMENTUM-params" class="strategy-param-section hidden bg-base-100 p-5 rounded-xl border border-cyan-100 shadow-sm">
+                            <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
+                                <div class="w-8 h-8 rounded-lg bg-cyan-100 flex items-center justify-center text-cyan-600">
+                                    <i class="fas fa-chart-line"></i>
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-base-content">SMI 动量策略</h4>
+                                    <p class="text-xs text-base-content/50">基于随机动量指标 (SMI) 的金叉死叉信号进行交易</p>
+                                </div>
+                            </div>
+
+                            <div class="alert alert-info shadow-sm mb-4 p-2 text-xs">
+                                <div class="flex items-center gap-2">
+                                    <i class="fas fa-info-circle text-info"></i>
+                                    <span>推荐 K 线周期：<strong>5m, 15m, 1h</strong>。SMI 上穿信号线生成多头信号，下穿生成空头信号。</span>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">K 周期</span></label>
+                                    <input type="number" id="smi-k-period" class="input input-bordered input-sm" value="5" min="1" max="100">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">平滑周期</span></label>
+                                    <input type="number" id="smi-smooth-period" class="input input-bordered input-sm" value="3" min="1" max="50">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">信号线周期</span></label>
+                                    <input type="number" id="smi-signal-period" class="input input-bordered input-sm" value="3" min="1" max="50">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">超买水平</span></label>
+                                    <input type="number" id="smi-overbought" class="input input-bordered input-sm" value="40.0" step="1">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">超卖水平</span></label>
+                                    <input type="number" id="smi-oversold" class="input input-bordered input-sm" value="-40.0" step="1">
+                                </div>
+                                <div class="form-control col-span-2">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="smi-enable-ob-os-filter" class="checkbox checkbox-sm checkbox-info" checked>
+                                        <div>
+                                            <span class="label-text text-xs font-bold text-cyan-900">启用超买超卖过滤</span>
+                                            <p class="text-xs text-cyan-700 mt-0.5">仅在超卖区域做多，超买区域做空</p>
+                                        </div>
+                                    </label>
+                                </div>
+                                <div class="form-control col-span-2">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="smi-use-heikin-ashi" class="checkbox checkbox-sm checkbox-info">
+                                        <div>
+                                            <span class="label-text text-xs font-bold text-cyan-900">启用平均K线图 (Heikin-Ashi)</span>
+                                            <p class="text-xs text-cyan-700 mt-0.5">使用平均K线计算SMI，减少假信号</p>
+                                        </div>
+                                    </label>
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">最小确认K线数</span></label>
+                                    <input type="number" id="smi-min-confirmation-bars" class="input input-bordered input-sm" value="1" min="1" max="10">
+                                </div>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">最大持仓数</span></label>
+                                    <input type="number" id="smi-max-positions" class="input input-bordered input-sm" value="1" min="1" max="5">
+                                </div>
+                            </div>
+
+                            <div class="divider my-2"></div>
+
+                            <!-- 多时间框架确认 -->
+                            <div class="bg-teal-500/10 rounded-lg p-3 border border-teal-100 mb-3">
+                                <h5 class="text-xs font-bold text-teal-900 mb-2"><i class="fas fa-layer-group mr-1"></i>多时间框架确认</h5>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <div class="form-control">
+                                        <label class="label cursor-pointer justify-start gap-2">
+                                            <input type="checkbox" id="smi-enable-htf-confirm" class="checkbox checkbox-sm checkbox-teal" checked>
+                                            <span class="label-text text-xs">启用HTF确认</span>
+                                        </label>
+                                    </div>
+                                    <div class="form-control">
+                                        <label class="label py-1"><span class="label-text text-xs font-medium">HTF周期</span></label>
+                                        <select id="smi-htf-interval" class="select select-bordered select-sm text-xs">
+                                            <option value="15m">15分钟</option>
+                                            <option value="1h" selected>1小时</option>
+                                            <option value="4h">4小时</option>
+                                            <option value="1d">日线</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- MACD过滤 -->
+                            <div class="bg-purple-500/10 rounded-lg p-3 border border-purple-100 mb-3">
+                                <h5 class="text-xs font-bold text-purple-900 mb-2"><i class="fas fa-chart-area mr-1"></i>MACD确认</h5>
+                                <div class="form-control">
+                                    <label class="label cursor-pointer justify-start gap-2">
+                                        <input type="checkbox" id="smi-enable-macd-filter" class="checkbox checkbox-sm checkbox-purple" checked>
+                                        <div>
+                                            <span class="label-text text-xs font-medium">启用MACD过滤</span>
+                                            <p class="text-xs text-purple-700 mt-0.5">MACD柱状图方向与交易方向一致时才能开仓</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <!-- 时间止损 -->
+                            <div class="bg-orange-500/10 rounded-lg p-3 border border-orange-100 mb-3">
+                                <h5 class="text-xs font-bold text-orange-900 mb-2"><i class="fas fa-clock mr-1"></i>时间止损</h5>
+                                <div class="form-control">
+                                    <label class="label py-1"><span class="label-text text-xs font-medium">最大持仓K线数 (0=禁用)</span></label>
+                                    <input type="number" id="smi-max-holding-bars" class="input input-bordered input-sm" value="100" min="0" max="1000">
+                                </div>
+                            </div>
+
+                            <div class="divider my-2"></div>
+
+                            <div class="bg-cyan-500/10 rounded-lg p-3 border border-cyan-100">
+                                <div class="form-control">
+                                    <label class="label cursor-pointer justify-start gap-3">
+                                        <input type="checkbox" id="smi-auto-optimize" class="checkbox checkbox-sm checkbox-info">
+                                        <div>
+                                            <span class="label-text font-bold text-cyan-900">⚡ 自动参数优化</span>
+                                            <p class="text-xs text-cyan-700 mt-0.5">每日 AI 复盘并自动调整参数。</p>
+                                        </div>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- G_CHANNEL_NINJA 策略参数 -->
+                    <div id="G_CHANNEL_NINJA-params" class="strategy-param-section hidden bg-base-100 p-5 rounded-xl border border-indigo-100 shadow-sm">
+                        <div class="flex items-center gap-2 mb-4 border-b border-gray-100 pb-3">
+                            <div class="w-8 h-8 rounded-lg bg-indigo-100 flex items-center justify-center text-indigo-600">
+                                <i class="fas fa-bolt"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold text-base-content">G-Channel + Ninja 突破策略</h4>
+                                <p class="text-xs text-base-content/50">价格突破G-Channel通道，配合Ninja均线确认，默认使用平均K线图</p>
+                            </div>
+                        </div>
+
+                        <div class="alert alert-info shadow-sm mb-4 p-2 text-xs">
+                            <div class="flex items-center gap-2">
+                                <i class="fas fa-info-circle text-info"></i>
+                                <span>推荐K线周期：<strong>5m, 15m, 1h</strong>。突破上轨+Ninja确认 → 做多；跌破下轨+Ninja确认 → 做空。止盈止损由系统风控管理。</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <div class="form-control">
+                                <label class="label py-1"><span class="label-text text-xs font-medium">G-Channel长度</span></label>
+                                <input type="number" id="gn-g-channel-length" class="input input-bordered input-sm" value="7" min="3" max="50">
+                            </div>
+                            <div class="form-control">
+                                <label class="label py-1"><span class="label-text text-xs font-medium">G-Channel倍数</span></label>
+                                <input type="number" id="gn-g-channel-mult" class="input input-bordered input-sm" value="2.0" step="0.1" min="0.5" max="5.0">
+                            </div>
+                            <div class="form-control">
+                                <label class="label py-1"><span class="label-text text-xs font-medium">Ninja均线长度</span></label>
+                                <input type="number" id="gn-ninja-length" class="input input-bordered input-sm" value="10" min="3" max="50">
+                            </div>
+                            <div class="form-control">
+                                <label class="label py-1"><span class="label-text text-xs font-medium">最大持仓数</span></label>
+                                <input type="number" id="gn-max-positions" class="input input-bordered input-sm" value="1" min="1" max="5">
+                            </div>
+                        </div>
+
+                        <div class="divider my-2"></div>
+
+                        <div class="bg-indigo-500/10 rounded-lg p-3 border border-indigo-100">
+                            <div class="form-control">
+                                <label class="label cursor-pointer justify-start gap-3">
+                                    <input type="checkbox" id="gn-auto-optimize" class="checkbox checkbox-sm checkbox-indigo">
+                                    <div>
+                                        <span class="label-text font-bold text-indigo-900">⚡ 自动参数优化</span>
+                                        <p class="text-xs text-indigo-700 mt-0.5">每日 AI 复盘并自动调整参数。</p>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- 风险控制 -->
+                    <div class="bg-base-100 p-5 rounded-xl border border-gray-100 shadow-sm">
+                        <div class="flex items-center gap-2 mb-4">
+                            <i class="fas fa-shield-alt text-gray-400"></i>
+        <h4 class="font-bold text-base-content text-sm uppercase">策略风控</h4>
+    </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="form-control">
+                                <label class="label py-1"><span class="label-text text-xs">每日最大亏损 (U)</span></label>
+                                <div class="relative">
+                                    <input type="number" id="max-daily-loss" class="input input-bordered input-sm w-full pr-8" placeholder="0">
+                                    <span class="absolute right-3 top-1.5 text-xs text-gray-400">U</span>
+                                </div>
+                            </div>
+                            <div class="form-control">
+                                <label class="label py-1"><span class="label-text text-xs">每日最大允许亏损次数</span></label>
+                                <div class="relative">
+                                    <input type="number" id="max-daily-loss-count" class="input input-bordered input-sm w-full pr-8" placeholder="0">
+                                    <span class="absolute right-3 top-1.5 text-xs text-gray-400">次</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-control mt-3">
+                             <textarea id="strategy-description" class="textarea textarea-bordered textarea-sm w-full h-16" placeholder="策略备注/描述..."></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 底部按钮 -->
+            <div class="p-4 bg-base-200 border-t border-gray-100 flex justify-end gap-3 shrink-0">
+                <button type="button" class="btn btn-sm btn-ghost" onclick="closeStrategyModal()">取消</button>
+                <button type="submit" class="btn btn-sm btn-primary px-8 shadow-lg shadow-blue-500/30">
+                    <i class="fas fa-save mr-2"></i>保存配置
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // 绑定策略操作按钮事件 (使用事件委托)
+        document.body.addEventListener('click', function(e) {
+            const target = e.target.closest('button');
+            if (!target) return;
+
+            if (target.classList.contains('action-toggle-strategy')) {
+                const id = target.dataset.id;
+                const isActive = target.dataset.isActive === 'true';
+                toggleStrategy(id, !isActive);
+            } else if (target.classList.contains('action-run-review')) {
+                const id = target.dataset.id;
+                runDailyReview(id);
+            } else if (target.classList.contains('action-edit-strategy')) {
+                const id = target.dataset.id;
+                editStrategy(id);
+            } else if (target.classList.contains('action-delete-strategy')) {
+                const id = target.dataset.id;
+                deleteStrategy(id);
+            }
+        });
+    });
+
+    // 手动运行 AI 复盘
+    function runDailyReview(id) {
+        CommonUtils.showConfirmDialog('确认复盘', '确定要手动触发该策略的 AI 复盘和参数优化吗？这将消耗一定的计算资源。', '立即执行', '取消')
+        .then(confirmed => {
+            if (!confirmed) return;
+
+            const csrfToken = document.getElementById('csrf-token')?.value || '';
+            
+            CommonUtils.showToast('正在执行 AI 复盘，请稍候...', 'info');
+            
+            fetch(`/api/strategy/${id}/daily-review`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    CommonUtils.showToast(data.message, 'success');
+                } else {
+                    CommonUtils.showToast(data.message || '复盘失败', 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error running daily review:', error);
+                CommonUtils.showToast('执行出错，请查看控制台', 'error');
+            });
+        });
+    }
+
+    // 显示策略模态框
+    function showStrategyModal(strategy = null) {
+        document.getElementById('modal-title').textContent = strategy ? '编辑策略' : '新建策略';
+        document.getElementById('strategy-modal').classList.add('modal-open');
+        
+        loadApiKeys(strategy ? (strategy.parameters.api_key_id || '') : '');
+        
+        refreshStrategyTypes().then(() => {
+            if (strategy) {
+                let params = strategy.parameters || {};
+                const risk = strategy.risk_management || {};
+                
+                var el1 = document.getElementById('strategy-id'); if(el1) el1.value = strategy.id || '';
+                var el2 = document.getElementById('strategy-name'); if(el2) el2.value = strategy.name || '';
+                var el3 = document.getElementById('strategy-description'); if(el3) el3.value = strategy.description || '';
+                
+                const typeSelect = document.getElementById('strategy-type');
+                typeSelect.value = strategy.strategy_type || '';
+                
+                console.log('设置策略类型:', strategy.strategy_type, '当前选择器值:', typeSelect.value);
+                
+                // 设置策略类型后，立即触发 change 事件以更新参数区域显示
+                typeSelect.dispatchEvent(new Event('change'));
+                
+                console.log('已触发 change 事件');
+                
+                var el4 = document.getElementById('strategy-pair'); if(el4) el4.value = params.symbol || strategy.symbol || '';
+                var el5 = document.getElementById('kline-interval'); if(el5) el5.value = params.kline_interval || '45m';
+                var el6 = document.getElementById('position-mode'); if(el6) el6.value = params.position_mode || 'both';
+                var el7 = document.getElementById('margin-mode'); if(el7) el7.value = params.tdMode || 'cross';
+                var el8 = document.getElementById('execution-type'); if(el8) el8.value = params.execution_type || 'market';
+                var el9 = document.getElementById('strategy-leverage'); if(el9) el9.value = params.leverage || '';
+                var el10 = document.getElementById('strategy-amount'); if(el10) el10.value = params.trade_amount || '';
+                var el13 = document.getElementById('max-daily-loss'); if(el13) el13.value = risk.max_daily_loss || '';
+                var el14 = document.getElementById('max-daily-loss-count'); if(el14) el14.value = risk.max_daily_loss_count || '';
+                
+                if (strategy.strategy_type === 'HIGH_WIN_RATE') {
+                    var e15 = document.getElementById('hw-ema-short'); if(e15) e15.value = params.ema_short || 9;
+                    var e16 = document.getElementById('hw-ema-medium'); if(e16) e16.value = params.ema_medium || 21;
+                    var e17 = document.getElementById('hw-ema-long'); if(e17) e17.value = params.ema_long || 50;
+                    var e18 = document.getElementById('hw-sd-lookback'); if(e18) e18.value = params.sd_lookback || 100;
+                    var e19 = document.getElementById('hw-max-daily-trades'); if(e19) e19.value = params.max_trades_per_day || 3;
+                    var e20 = document.getElementById('hw-adx-threshold'); if(e20) e20.value = params.adx_threshold || 18;
+                    var e21 = document.getElementById('hw-ema-retest-threshold'); if(e21) e21.value = params.ema_retest_threshold || 0.005;
+                    var e22 = document.getElementById('hw-boll-filter'); if(e22) e22.checked = params.boll_filter !== false;
+                    var e23 = document.getElementById('hw-enable-ai'); if(e23) e23.checked = params.enable_ai_analysis || false;
+                    var e24 = document.getElementById('hw-auto-optimize'); if(e24) e24.checked = params.auto_optimize || false;
+                } else if (strategy.strategy_type === 'MEAN_REVERSION') {
+                    var e25 = document.getElementById('mr-rsi-period'); if(e25) e25.value = params.rsi_period || 7;
+                    var e26 = document.getElementById('mr-rsi-buy'); if(e26) e26.value = params.rsi_buy || 25;
+                    var e27 = document.getElementById('mr-rsi-sell'); if(e27) e27.value = params.rsi_sell || 75;
+                    var e28 = document.getElementById('mr-boll-period'); if(e28) e28.value = params.boll_period || 12;
+                    var e29 = document.getElementById('mr-boll-std'); if(e29) e29.value = params.boll_std || 2.0;
+                    var e30 = document.getElementById('mr-soft-band-ratio'); if(e30) e30.value = params.soft_band_ratio || 0.10;
+                    var e31 = document.getElementById('mr-soft-deviation-threshold'); if(e31) e31.value = params.soft_deviation_threshold || 0.002;
+                    var e32 = document.getElementById('mr-reversal-confirm'); if(e32) e32.checked = params.reversal_confirm !== false;
+                    var e35 = document.getElementById('mr-auto-optimize'); if(e35) e35.checked = params.auto_optimize || false;
+                } else if (strategy.strategy_type === 'ML_KERNEL_REGRESSION') {
+                    var e36 = document.getElementById('ml-length'); if(e36) e36.value = params.ml_length || 24;
+                    var e37 = document.getElementById('ml-bandwidth'); if(e37) e37.value = params.ml_bandwidth || 3.0;
+                    var e38 = document.getElementById('ml-atr-len'); if(e38) e38.value = params.ml_atr_len || 10;
+                    var e39 = document.getElementById('ml-smooth'); if(e39) e39.value = params.ml_smooth || 2;
+                    var e40 = document.getElementById('ml-band-len'); if(e40) e40.value = params.ml_band_len || 24;
+                    var e41 = document.getElementById('ml-band-mult'); if(e41) e41.value = params.ml_band_mult || 1.0;
+                    var e42 = document.getElementById('ml-band-smooth'); if(e42) e42.value = params.ml_band_smooth || 3;
+                    var e43 = document.getElementById('ml-adaptive'); if(e43) e43.checked = params.ml_adaptive !== false;
+                    var e46 = document.getElementById('ml-auto-optimize'); if(e46) e46.checked = params.auto_optimize || false;
+                } else if (strategy.strategy_type === 'EMA_TRAILING_STOP') {
+                    var e47 = document.getElementById('ema-fast-len'); if(e47) e47.value = params.ema_fast_len || 12;
+                    var e48 = document.getElementById('ema-slow-len'); if(e48) e48.value = params.ema_slow_len || 26;
+                    var e49 = document.getElementById('ema-use-atr'); if(e49) e49.checked = params.use_atr !== false;
+                    var e50 = document.getElementById('ema-atr-len'); if(e50) e50.value = params.atr_len || 14;
+                    var e51 = document.getElementById('ema-stop-atr-mult'); if(e51) e51.value = params.stop_atr_mult || 2.0;
+                    var e52 = document.getElementById('ema-target-atr-mult'); if(e52) e52.value = params.target_atr_mult || 3.0;
+                    var e53 = document.getElementById('ema-use-heikin-ashi'); if(e53) e53.checked = params.use_heikin_ashi || false;
+                    var e54 = document.getElementById('ema-heikin-smooth'); if(e54) e54.value = params.heikin_ashi_smooth || 1;
+                    var e55 = document.getElementById('ema-stop-pct'); if(e55) e55.value = params.stop_pct || 2.0;
+                    var e56 = document.getElementById('ema-target-pct'); if(e56) e56.value = params.target_pct || 5.0;
+                    var e57 = document.getElementById('ema-trail-ratio'); if(e57) e57.value = params.trail_ratio || 0.75;
+                    var e58 = document.getElementById('ema-max-holding-bars'); if(e58) e58.value = params.max_holding_bars || 48;
+                    var e59 = document.getElementById('ema-auto-optimize'); if(e59) e59.checked = params.auto_optimize || false;
+                } else if (strategy.strategy_type === 'SMI_MOMENTUM') {
+                    var s1 = document.getElementById('smi-k-period'); if(s1) s1.value = params.k_period || 5;
+                    var s2 = document.getElementById('smi-smooth-period'); if(s2) s2.value = params.smooth_period || 3;
+                    var s3 = document.getElementById('smi-signal-period'); if(s3) s3.value = params.signal_period || 3;
+                    var s4 = document.getElementById('smi-overbought'); if(s4) s4.value = params.overbought || 40.0;
+                    var s5 = document.getElementById('smi-oversold'); if(s5) s5.value = params.oversold || -40.0;
+                    var s6 = document.getElementById('smi-enable-ob-os-filter'); if(s6) s6.checked = params.enable_ob_os_filter !== false;
+                    var s7 = document.getElementById('smi-use-heikin-ashi'); if(s7) s7.checked = params.use_heikin_ashi || false;
+                    var s8 = document.getElementById('smi-min-confirmation-bars'); if(s8) s8.value = params.min_confirmation_bars || 1;
+                    var s9 = document.getElementById('smi-max-positions'); if(s9) s9.value = params.max_positions || 1;
+                    var s10 = document.getElementById('smi-auto-optimize'); if(s10) s10.checked = params.auto_optimize || false;
+                    var s11 = document.getElementById('smi-enable-htf-confirm'); if(s11) s11.checked = params.enable_htf_confirm !== false;
+                    var s12 = document.getElementById('smi-htf-interval'); if(s12) s12.value = params.htf_interval || '1h';
+                    var s13 = document.getElementById('smi-enable-macd-filter'); if(s13) s13.checked = params.enable_macd_filter !== false;
+                } else if (strategy.strategy_type === 'G_CHANNEL_NINJA') {
+                    var g1 = document.getElementById('gn-g-channel-length'); if(g1) g1.value = params.g_channel_length || 7;
+                    var g2 = document.getElementById('gn-g-channel-mult'); if(g2) g2.value = params.g_channel_mult || 2.0;
+                    var g3 = document.getElementById('gn-ninja-length'); if(g3) g3.value = params.ninja_length || 10;
+                    var g4 = document.getElementById('gn-max-positions'); if(g4) g4.value = params.max_positions || 1;
+                    var g5 = document.getElementById('gn-auto-optimize'); if(g5) g5.checked = params.auto_optimize || false;
+                }
+            } else {
+                document.getElementById('strategy-form').reset();
+                var f1 = document.getElementById('kline-interval'); if(f1) f1.value = '5m';
+                var f2 = document.getElementById('margin-mode'); if(f2) f2.value = 'cross';
+                var f3 = document.getElementById('execution-type'); if(f3) f3.value = 'market';
+                var f4 = document.getElementById('position-mode'); if(f4) f4.value = 'both';
+                
+                var g1 = document.getElementById('hw-ema-short'); if(g1) g1.value = 9;
+                var g2 = document.getElementById('hw-ema-medium'); if(g2) g2.value = 21;
+                var g3 = document.getElementById('hw-ema-long'); if(g3) g3.value = 50;
+                var g4 = document.getElementById('hw-sd-lookback'); if(g4) g4.value = 100;
+                var g5 = document.getElementById('hw-max-daily-trades'); if(g5) g5.value = 3;
+                var g6 = document.getElementById('hw-adx-threshold'); if(g6) g6.value = 18;
+                var g7 = document.getElementById('hw-ema-retest-threshold'); if(g7) g7.value = 0.005;
+                var g8 = document.getElementById('hw-boll-filter'); if(g8) g8.checked = true;
+                var g9 = document.getElementById('hw-enable-ai'); if(g9) g9.checked = false;
+                var g10 = document.getElementById('hw-auto-optimize'); if(g10) g10.checked = false;
+                
+                // ML_KERNEL_REGRESSION Defaults
+                var h1 = document.getElementById('ml-length'); if(h1) h1.value = 48;
+                var h2 = document.getElementById('ml-bandwidth'); if(h2) h2.value = 6.0;
+                var h3 = document.getElementById('ml-atr-len'); if(h3) h3.value = 14;
+                var h4 = document.getElementById('ml-smooth'); if(h4) h4.value = 3;
+                var h5 = document.getElementById('ml-band-len'); if(h5) h5.value = 48;
+                var h6 = document.getElementById('ml-band-mult'); if(h6) h6.value = 1.5;
+                var h7 = document.getElementById('ml-band-smooth'); if(h7) h7.value = 5;
+                var h8 = document.getElementById('ml-adaptive'); if(h8) h8.checked = true;
+                var h11 = document.getElementById('ml-auto-optimize'); if(h11) h11.checked = false;
+
+                // EMA_TRAILING_STOP Defaults
+                var i1 = document.getElementById('ema-fast-len'); if(i1) i1.value = 12;
+                var i2 = document.getElementById('ema-slow-len'); if(i2) i2.value = 26;
+                var i3 = document.getElementById('ema-use-atr'); if(i3) i3.checked = true;
+                var i4 = document.getElementById('ema-atr-len'); if(i4) i4.value = 14;
+                var i5 = document.getElementById('ema-stop-atr-mult'); if(i5) i5.value = 2.0;
+                var i6 = document.getElementById('ema-target-atr-mult'); if(i6) i6.value = 3.0;
+                var i7 = document.getElementById('ema-use-heikin-ashi'); if(i7) i7.checked = false;
+                var i8 = document.getElementById('ema-heikin-smooth'); if(i8) i8.value = 1;
+                var i9 = document.getElementById('ema-stop-pct'); if(i9) i9.value = 2.0;
+                var i10 = document.getElementById('ema-target-pct'); if(i10) i10.value = 5.0;
+                var i11 = document.getElementById('ema-trail-ratio'); if(i11) i11.value = 0.75;
+                var i12 = document.getElementById('ema-max-holding-bars'); if(i12) i12.value = 48;
+                var i11 = document.getElementById('ema-auto-optimize'); if(i11) i11.checked = false;
+
+                // SMI_MOMENTUM Defaults
+                var j1 = document.getElementById('smi-k-period'); if(j1) j1.value = 5;
+                var j2 = document.getElementById('smi-smooth-period'); if(j2) j2.value = 3;
+                var j3 = document.getElementById('smi-signal-period'); if(j3) j3.value = 3;
+                var j4 = document.getElementById('smi-overbought'); if(j4) j4.value = 40.0;
+                var j5 = document.getElementById('smi-oversold'); if(j5) j5.value = -40.0;
+                var j6 = document.getElementById('smi-enable-ob-os-filter'); if(j6) j6.checked = true;
+                var j7 = document.getElementById('smi-use-heikin-ashi'); if(j7) j7.checked = false;
+                var j8 = document.getElementById('smi-min-confirmation-bars'); if(j8) j8.value = 1;
+                var j9 = document.getElementById('smi-max-positions'); if(j9) j9.value = 1;
+                var j10 = document.getElementById('smi-auto-optimize'); if(j10) j10.checked = false;
+                var j11 = document.getElementById('smi-enable-htf-confirm'); if(j11) j11.checked = true;
+                var j12 = document.getElementById('smi-htf-interval'); if(j12) j12.value = '1h';
+                var j13 = document.getElementById('smi-enable-macd-filter'); if(j13) j13.checked = true;
+
+                // G_CHANNEL_NINJA Defaults
+                var k1 = document.getElementById('gn-g-channel-length'); if(k1) k1.value = 7;
+                var k2 = document.getElementById('gn-g-channel-mult'); if(k2) k2.value = 2.0;
+                var k3 = document.getElementById('gn-ninja-length'); if(k3) k3.value = 10;
+                var k4 = document.getElementById('gn-max-positions'); if(k4) k4.value = 1;
+                var k5 = document.getElementById('gn-auto-optimize'); if(k5) k5.checked = false;
+            }
+        });
+    }
+    
+    // 加载 API Keys
+    function loadApiKeys(selectedId = '') {
+        const select = document.getElementById('strategy-api-key');
+        select.innerHTML = '<option value="">加载中...</option>';
+        select.disabled = true;
+        
+        fetch('/api/api_keys')
+        .then(response => response.json())
+        .then(data => {
+            select.innerHTML = '';
+            select.disabled = false;
+            
+            if (data.success && data.api_keys && data.api_keys.length > 0) {
+                // 添加默认选项
+                const defaultOption = document.createElement('option');
+                defaultOption.value = "";
+                defaultOption.textContent = "请选择 API 密钥";
+                select.appendChild(defaultOption);
+                
+                data.api_keys.forEach(key => {
+                    const option = document.createElement('option');
+                    option.value = key.id;
+                    option.textContent = `${key.name} (${key.exchange})`;
+                    if (key.id == selectedId) {
+                        option.selected = true;
+                    }
+                    select.appendChild(option);
+                });
+            } else {
+                const option = document.createElement('option');
+                option.value = "";
+                option.textContent = "未找到可用 API 密钥，请先在 API 管理中添加";
+                select.appendChild(option);
+            }
+        })
+        .catch(error => {
+            console.error('Error loading API keys:', error);
+            select.innerHTML = '<option value="">加载失败</option>';
+        });
+    }
+
+    // 关闭策略模态框
+    function closeStrategyModal() {
+        document.getElementById('strategy-modal').classList.remove('modal-open');
+    }
+    
+    // 根据策略类型更新参数显示
+    function updateStrategyParams() {
+        const type = document.getElementById('strategy-type')?.value || '';
+        if (!type) return;
+        
+        console.log('更新策略参数显示，类型:', type);
+        
+        // 隐藏所有参数部分
+        document.querySelectorAll('.strategy-param-section').forEach(section => {
+            section.classList.add('hidden');
+        });
+        
+        // 显示当前类型的参数部分
+        const paramSection = document.getElementById(type + '-params');
+        if (paramSection) {
+            paramSection.classList.remove('hidden');
+            console.log('显示参数部分:', type + '-params');
+        } else if (type !== 'AI_Managed') {
+            // AI_Managed 通常不需要额外参数，不显示警告
+            console.warn('未找到参数部分:', type + '-params');
+        }
+    }
+    
+    // 刷新策略类型
+    function refreshStrategyTypes() {
+        const statusSpan = document.getElementById('strategy-types-status');
+        
+        // 使用公共工具显示加载状态
+        if (statusSpan) {
+            CommonUtils.showLoadingState(statusSpan, '正在刷新...', 'text-blue-500');
+        }
+        
+        // 调用API获取策略类型
+        return fetch('/api/strategy-types/all')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const types = data.strategy_types;
+                
+                // 1. 更新模态框下拉框
+                const modalSelect = document.getElementById('strategy-type');
+                if (modalSelect) {
+                    modalSelect.innerHTML = '';
+                    types.forEach(type => {
+                        const option = document.createElement('option');
+                        option.value = type.name;
+                        option.textContent = type.description || type.name;
+                        modalSelect.appendChild(option);
+                    });
+                }
+                
+                // 2. 更新筛选下拉框
+                const filterSelect = document.getElementById('filter-type');
+                if (filterSelect) {
+                    const currentVal = filterSelect.value;
+                    filterSelect.innerHTML = '<option value="">所有类型</option>';
+                    types.forEach(type => {
+                        const option = document.createElement('option');
+                        option.value = type.name;
+                        option.textContent = type.description || type.name;
+                        filterSelect.appendChild(option);
+                    });
+                    // 尝试恢复选中值（如果该值仍有效）
+                    if (currentVal && Array.from(filterSelect.options).some(o => o.value === currentVal)) {
+                        filterSelect.value = currentVal;
+                    }
+                }
+                
+                if (statusSpan) {
+                    statusSpan.textContent = `已加载 ${types.length} 个策略类型`;
+                    statusSpan.classList.remove('text-blue-500');
+                    statusSpan.classList.add('text-green-500');
+                }
+                
+                // 更新参数显示
+                if (typeof updateStrategyParams === 'function') {
+                    updateStrategyParams();
+                }
+            } else {
+                if (statusSpan) {
+                    statusSpan.textContent = '加载失败';
+                    statusSpan.classList.remove('text-blue-500');
+                    statusSpan.classList.add('text-red-500');
+                }
+                CommonUtils.showToast('加载策略类型失败: ' + data.message, 'error');
+            }
+            return data;
+        })
+        .catch(error => {
+            console.error('Error loading strategy types:', error);
+            if (statusSpan) {
+                statusSpan.textContent = '加载失败';
+                statusSpan.classList.remove('text-blue-500');
+                statusSpan.classList.add('text-red-500');
+            }
+            CommonUtils.showToast('加载策略类型失败', 'error');
+        });
+    }
+    
+    function editStrategy(id) {
+        fetch(`/api/strategy/${id}`)
+        .then(response => response.json())
+        .then(data => {
+            if (!data || data.success === false || !data.strategy) {
+                const message = data && data.message ? data.message : '获取策略信息失败';
+                console.error('获取策略信息失败:', message);
+                CommonUtils.showToast(message, 'error');
+                return;
+            }
+            showStrategyModal(data.strategy);
+        })
+        .catch(error => {
+            console.error('Error fetching strategy:', error);
+            CommonUtils.showToast('获取策略信息失败', 'error');
+        });
+    }
+    
+    // 切换策略状态
+    function toggleStrategy(id, enable) {
+        // 获取CSRF token
+        const csrfToken = document.getElementById('csrf-token')?.value || '';
+        
+        fetch(`/api/strategy/${id}/toggle`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({enable: enable})
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                CommonUtils.showToast('操作失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error toggling strategy:', error);
+            CommonUtils.showToast('操作失败', 'error');
+        });
+    }
+
+    // 批量切换策略状态
+    function toggleAllStrategies(enable) {
+        const action = enable ? '启用' : '停用';
+        CommonUtils.showConfirmDialog(`确认全部${action}`, `确定要${action}所有策略吗？`).then(function(confirmed) {
+            if (confirmed) {
+                const csrfToken = document.getElementById('csrf-token')?.value || '';
+                
+                fetch('/api/strategies/toggle-all', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': csrfToken
+                    },
+                    body: JSON.stringify({enable: enable})
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        CommonUtils.showToast(data.message, 'success');
+                        setTimeout(() => location.reload(), 1000);
+                    } else {
+                        CommonUtils.showToast('操作失败: ' + data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error toggling all strategies:', error);
+                    CommonUtils.showToast('操作失败', 'error');
+                });
+            }
+        });
+    }
+
+    // 更新一键启停按钮状态
+    function updateToggleAllButton() {
+        const strategies = document.querySelectorAll('.strategy-card');
+        if (strategies.length === 0) {
+            return; // 没有策略时不显示按钮
+        }
+
+        const btn = document.getElementById('btn-toggle-all');
+        const btnText = document.getElementById('btn-toggle-all-text');
+        const icon = btn.querySelector('i');
+        
+        let allActive = true;
+        strategies.forEach(card => {
+            if (card.dataset.status !== 'active') {
+                allActive = false;
+            }
+        });
+
+        btn.classList.remove('hidden', 'btn-success', 'btn-error');
+        
+        if (allActive) {
+            // 全部已启用 -> 显示全部停用
+            btn.classList.add('btn-error');
+            btn.dataset.action = 'disable';
+            icon.className = 'fas fa-stop';
+            btnText.textContent = '全部停用';
+        } else {
+            // 只要有一个未启用 -> 显示全部启用
+            btn.classList.add('btn-success');
+            btn.dataset.action = 'enable';
+            icon.className = 'fas fa-play';
+            btnText.textContent = '全部启用';
+        }
+    }
+
+    // 处理一键启停点击
+    function handleToggleAllClick() {
+        const btn = document.getElementById('btn-toggle-all');
+        const action = btn.dataset.action;
+        toggleAllStrategies(action === 'enable');
+    }
+
+    // 页面加载完成后初始化按钮状态
+    document.addEventListener('DOMContentLoaded', updateToggleAllButton);
+    
+    // 删除策略
+    function deleteStrategy(id) {
+        CommonUtils.showConfirmDialog('确认删除', '删除后将进入回收站，保留 30 天可恢复。').then(function(confirmed) {
+            if (confirmed) {
+                // 获取CSRF token
+                const csrfToken = document.getElementById('csrf-token')?.value || '';
+                
+                fetch(`/api/strategy/${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRFToken': csrfToken
+                    }
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        CommonUtils.showToast('删除失败: ' + data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error deleting strategy:', error);
+                    CommonUtils.showToast('删除失败', 'error');
+                });
+            }
+        });
+    }
+
+    function restoreStrategy(id) {
+        const csrfToken = document.getElementById('csrf-token')?.value || '';
+        fetch(`/api/strategy/${id}/restore`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                CommonUtils.showToast('策略已恢复', 'success');
+                setTimeout(() => {
+                    location.reload();
+                }, 800);
+            } else {
+                CommonUtils.showToast('恢复失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error restoring strategy:', error);
+            CommonUtils.showToast('恢复失败', 'error');
+        });
+    }
+
+    function deleteTrashedStrategy(id) {
+        CommonUtils.showConfirmDialog('确认删除', '删除后将永久移除策略，无法恢复。').then(function(confirmed) {
+            if (!confirmed) {
+                return;
+            }
+            const csrfToken = document.getElementById('csrf-token')?.value || '';
+            fetch(`/api/strategy/${id}/purge`, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRFToken': csrfToken
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    CommonUtils.showToast('策略已删除', 'success');
+                    setTimeout(() => {
+                        location.reload();
+                    }, 800);
+                } else {
+                    CommonUtils.showToast('删除失败: ' + data.message, 'error');
+                }
+            })
+            .catch(error => {
+                console.error('Error deleting trashed strategy:', error);
+                CommonUtils.showToast('删除失败', 'error');
+            });
+        });
+    }
+    
+    // 确认对话框函数
+    function showConfirmDialog(title, message) {
+        return new Promise(function(resolve) {
+            // 创建确认对话框元素
+            const dialog = document.createElement('div');
+            dialog.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            dialog.innerHTML = `
+                <div class="bg-base-100 rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-base-content">${title}</h3>
+                        <button id="closeDialog" class="text-gray-400 hover:text-base-content/50">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-base-content">${message}</p>
+                    </div>
+                    <div class="flex justify-end space-x-3">
+                        <button id="cancelBtn" class="btn btn-outline">
+                            取消
+                        </button>
+                        <button id="confirmBtn" class="btn btn-primary">
+                            确定
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // 添加到页面
+            document.body.appendChild(dialog);
+            
+            // 获取按钮元素
+            const closeDialog = dialog.querySelector('#closeDialog');
+            const cancelBtn = dialog.querySelector('#cancelBtn');
+            const confirmBtn = dialog.querySelector('#confirmBtn');
+            
+            // 关闭对话框函数
+            function closeDialogFunc() {
+                dialog.remove();
+                resolve(false);
+            }
+            
+            // 确认函数
+            function confirmFunc() {
+                dialog.remove();
+                resolve(true);
+            }
+            
+            // 绑定事件
+            closeDialog.addEventListener('click', closeDialogFunc);
+            cancelBtn.addEventListener('click', closeDialogFunc);
+            confirmBtn.addEventListener('click', confirmFunc);
+            
+            // ESC键关闭对话框
+            function keyHandler(e) {
+                if (e.key === 'Escape') {
+                    closeDialogFunc();
+                    document.removeEventListener('keydown', keyHandler);
+                }
+            }
+            
+            document.addEventListener('keydown', keyHandler);
+        });
+    }
+    
+    // 更新交易对输入框
+    function updatePairInput() {
+        const select = document.getElementById('strategy-pair-select');
+        const input = document.getElementById('strategy-pair');
+        const selectedValue = select.value;
+        
+        if (selectedValue === 'custom') {
+            input.value = '';
+            input.focus();
+            input.placeholder = '请输入自定义交易对，例如: XRP-USDT';
+        } else if (selectedValue) {
+            input.value = selectedValue;
+        }
+    }
+    
+    // 表单提交处理
+    document.getElementById('strategy-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        // 获取CSRF token
+        const csrfToken = document.getElementById('csrf-token')?.value || '';
+        
+        // 获取表单数据
+        const id = document.getElementById('strategy-id')?.value || '';
+        const name = document.getElementById('strategy-name')?.value.trim() || '';
+        const description = document.getElementById('strategy-description')?.value.trim() || '';
+        const type = document.getElementById('strategy-type')?.value || '';
+        const apiKeyId = document.getElementById('strategy-api-key')?.value || '';
+        // const exchange = document.getElementById('strategy-exchange')?.value || '';
+        const tradingMode = 'contract'; // 强制使用合约模式
+        const pair = document.getElementById('strategy-pair')?.value.trim() || '';
+        const klineInterval = document.getElementById('kline-interval')?.value || '';
+        const positionMode = document.getElementById('position-mode')?.value || '';
+        const marginMode = document.getElementById('margin-mode')?.value || '';
+        const executionType = document.getElementById('execution-type')?.value || '';
+        const amountValue = document.getElementById('strategy-amount')?.value || '';
+        const leverageValue = document.getElementById('strategy-leverage')?.value || '';
+        const maxDailyLossValue = document.getElementById('max-daily-loss')?.value || '';
+        const maxDailyLossCountValue = document.getElementById('max-daily-loss-count')?.value || '';
+        
+        // 基本验证
+        if (name.length < 2) {
+            CommonUtils.showToast('策略名称至少需要2个字符', 'error');
+            return;
+        }
+        
+        if (!apiKeyId) {
+            CommonUtils.showToast('请选择 API 密钥', 'error');
+            return;
+        }
+
+        if (pair.length < 5) {
+            CommonUtils.showToast('请输入有效的交易对', 'error');
+            return;
+        }
+        
+        // 验证交易对格式
+        if (!pair.includes('-')) {
+            CommonUtils.showToast('交易对格式错误，请使用"币种-USDT"格式，例如: BTC-USDT', 'error');
+            return;
+        }
+        
+        if (!klineInterval) {
+            CommonUtils.showToast('请选择K线周期', 'error');
+            return;
+        }
+        
+        if (!positionMode) {
+            CommonUtils.showToast('请选择开仓方式', 'error');
+            return;
+        }
+        
+        if (amountValue) {
+            const parsedAmount = parseFloat(amountValue);
+            if (isNaN(parsedAmount) || parsedAmount <= 0) {
+                CommonUtils.showToast('单次开仓金额必须为大于0的数字', 'error');
+                return;
+            }
+        }
+        
+        if (leverageValue) {
+            const parsedLeverage = parseFloat(leverageValue);
+            if (isNaN(parsedLeverage) || parsedLeverage <= 0) {
+                CommonUtils.showToast('杠杆倍数必须为大于0的数字', 'error');
+                return;
+            }
+        }
+        
+        // 收集表单数据
+        const data = {
+            name: name,
+            description: description,
+            strategy_type: type,
+            trading_mode: tradingMode,
+            symbol: pair
+        };
+        
+        // 添加策略特定参数
+        if (type === 'HIGH_WIN_RATE') {
+             data.parameters = {
+                ema_short: parseInt(document.getElementById('hw-ema-short')?.value || 9),
+                ema_medium: parseInt(document.getElementById('hw-ema-medium')?.value || 21),
+                ema_long: parseInt(document.getElementById('hw-ema-long')?.value || 50),
+                sd_lookback: parseInt(document.getElementById('hw-sd-lookback')?.value || 100),
+                max_trades_per_day: parseInt(document.getElementById('hw-max-daily-trades')?.value || 3),
+                adx_threshold: parseInt(document.getElementById('hw-adx-threshold')?.value || 18),
+                ema_retest_threshold: parseFloat(document.getElementById('hw-ema-retest-threshold')?.value || 0.005),
+                boll_filter: document.getElementById('hw-boll-filter')?.checked || false,
+                enable_ai_analysis: document.getElementById('hw-enable-ai')?.checked || false,
+                auto_optimize: document.getElementById('hw-auto-optimize')?.checked || false,
+                symbol: pair
+             };
+        } else if (type === 'MEAN_REVERSION') {
+                    data.parameters = {
+                        rsi_period: parseInt(document.getElementById('mr-rsi-period')?.value || 14),
+                        rsi_buy: parseFloat(document.getElementById('mr-rsi-buy')?.value || 30),
+                        rsi_sell: parseFloat(document.getElementById('mr-rsi-sell')?.value || 70),
+                        boll_period: parseInt(document.getElementById('mr-boll-period')?.value || 20),
+                        boll_std: parseFloat(document.getElementById('mr-boll-std')?.value || 2.0),
+                        soft_band_ratio: parseFloat(document.getElementById('mr-soft-band-ratio')?.value || 0.2),
+                        soft_deviation_threshold: parseFloat(document.getElementById('mr-soft-deviation-threshold')?.value || 0.002),
+                        adx_threshold: parseFloat(document.getElementById('mr-adx-threshold')?.value || 18),
+                        ema_trend_period: parseInt(document.getElementById('mr-ema-trend-period')?.value || 50),
+                        enable_trend_filter: document.getElementById('mr-enable-trend-filter')?.checked || false,
+                        reversal_confirm: document.getElementById('mr-reversal-confirm')?.checked || false,
+                        auto_optimize: document.getElementById('mr-auto-optimize')?.checked || false,
+                        symbol: pair,
+                        kline_interval: klineInterval
+                    };
+        } else if (type === 'ML_KERNEL_REGRESSION') {
+            data.parameters = {
+                ml_length: parseInt(document.getElementById('ml-length')?.value || 48),
+                ml_bandwidth: parseFloat(document.getElementById('ml-bandwidth')?.value || 6.0),
+                ml_atr_len: parseInt(document.getElementById('ml-atr-len')?.value || 14),
+                ml_smooth: parseInt(document.getElementById('ml-smooth')?.value || 3),
+                ml_band_len: parseInt(document.getElementById('ml-band-len')?.value || 48),
+                ml_band_mult: parseFloat(document.getElementById('ml-band-mult')?.value || 1.5),
+                ml_band_smooth: parseInt(document.getElementById('ml-band-smooth')?.value || 5),
+                ml_adaptive: document.getElementById('ml-adaptive')?.checked || false,
+                auto_optimize: document.getElementById('ml-auto-optimize')?.checked || false,
+                symbol: pair,
+                kline_interval: klineInterval
+            };
+        } else if (type === 'EMA_TRAILING_STOP') {
+            data.parameters = {
+                ema_fast_len: parseInt(document.getElementById('ema-fast-len')?.value || 12),
+                ema_slow_len: parseInt(document.getElementById('ema-slow-len')?.value || 26),
+                use_atr: document.getElementById('ema-use-atr')?.checked || true,
+                atr_len: parseInt(document.getElementById('ema-atr-len')?.value || 14),
+                stop_atr_mult: parseFloat(document.getElementById('ema-stop-atr-mult')?.value || 2.0),
+                target_atr_mult: parseFloat(document.getElementById('ema-target-atr-mult')?.value || 3.0),
+                use_heikin_ashi: document.getElementById('ema-use-heikin-ashi')?.checked || false,
+                heikin_ashi_smooth: parseInt(document.getElementById('ema-heikin-smooth')?.value || 1),
+                stop_pct: parseFloat(document.getElementById('ema-stop-pct')?.value || 2.0),
+                target_pct: parseFloat(document.getElementById('ema-target-pct')?.value || 5.0),
+                trail_ratio: parseFloat(document.getElementById('ema-trail-ratio')?.value || 0.75),
+                max_holding_bars: parseInt(document.getElementById('ema-max-holding-bars')?.value || 48),
+                auto_optimize: document.getElementById('ema-auto-optimize')?.checked || false,
+                symbol: pair,
+                kline_interval: klineInterval
+            };
+        } else if (type === 'SMI_MOMENTUM') {
+            data.parameters = {
+                k_period: parseInt(document.getElementById('smi-k-period')?.value || 5),
+                smooth_period: parseInt(document.getElementById('smi-smooth-period')?.value || 3),
+                signal_period: parseInt(document.getElementById('smi-signal-period')?.value || 3),
+                overbought: parseFloat(document.getElementById('smi-overbought')?.value || 40.0),
+                oversold: parseFloat(document.getElementById('smi-oversold')?.value || -40.0),
+                enable_ob_os_filter: document.getElementById('smi-enable-ob-os-filter')?.checked || true,
+                use_heikin_ashi: document.getElementById('smi-use-heikin-ashi')?.checked || false,
+                min_confirmation_bars: parseInt(document.getElementById('smi-min-confirmation-bars')?.value || 1),
+                max_positions: parseInt(document.getElementById('smi-max-positions')?.value || 1),
+                auto_optimize: document.getElementById('smi-auto-optimize')?.checked || false,
+                enable_htf_confirm: document.getElementById('smi-enable-htf-confirm')?.checked || true,
+                htf_interval: document.getElementById('smi-htf-interval')?.value || '1h',
+                enable_macd_filter: document.getElementById('smi-enable-macd-filter')?.checked || true,
+                max_holding_bars: parseInt(document.getElementById('smi-max-holding-bars')?.value || 100),
+                symbol: pair,
+                kline_interval: klineInterval
+            };
+        } else if (type === 'G_CHANNEL_NINJA') {
+            data.parameters = {
+                g_channel_length: parseInt(document.getElementById('gn-g-channel-length')?.value || 7),
+                g_channel_mult: parseFloat(document.getElementById('gn-g-channel-mult')?.value || 2.0),
+                ninja_length: parseInt(document.getElementById('gn-ninja-length')?.value || 10),
+                max_positions: parseInt(document.getElementById('gn-max-positions')?.value || 1),
+                auto_optimize: document.getElementById('gn-auto-optimize')?.checked || false,
+                symbol: pair,
+                kline_interval: klineInterval
+            };
+        } else if (type === 'MA') {
+            data.parameters = {
+                short_period: parseInt(document.getElementById('ma-short')?.value || 10),
+                long_period: parseInt(document.getElementById('ma-long')?.value || 20),
+                symbol: pair
+            };
+        } else if (type === 'BOLL') {
+            data.parameters = {
+                period: parseInt(document.getElementById('boll-period')?.value || 20),
+                std_dev: parseFloat(document.getElementById('boll-std')?.value || 2.0),
+                symbol: pair
+            };
+        } else if (type === 'RSI') {
+            data.parameters = {
+                period: parseInt(document.getElementById('rsi-period')?.value || ''),
+                overbought: parseInt(document.getElementById('rsi-overbought')?.value || ''),
+                oversold: parseInt(document.getElementById('rsi-oversold')?.value || ''),
+                symbol: pair
+            };
+        } else if (type === 'MACD') {
+            data.parameters = {
+                fast_period: parseInt(document.getElementById('macd-fast')?.value || ''),
+                slow_period: parseInt(document.getElementById('macd-slow')?.value || ''),
+                signal_period: parseInt(document.getElementById('macd-signal')?.value || ''),
+                symbol: pair
+            };
+        } else if (type === 'KDJ') {
+            data.parameters = {
+                period: parseInt(document.getElementById('kdj-period')?.value || ''),
+                k_period: parseInt(document.getElementById('kdj-k')?.value || ''),
+                d_period: parseInt(document.getElementById('kdj-d')?.value || ''),
+                overbought: parseInt(document.getElementById('kdj-overbought')?.value || ''),
+                oversold: parseInt(document.getElementById('kdj-oversold')?.value || ''),
+                symbol: pair
+            };
+        } else if (type === 'WR') {
+            data.parameters = {
+                period: parseInt(document.getElementById('wr-period')?.value || ''),
+                overbought: parseInt(document.getElementById('wr-overbought')?.value || ''),
+                oversold: parseInt(document.getElementById('wr-oversold')?.value || ''),
+                symbol: pair
+            };
+        } else {
+             // 默认参数
+             data.parameters = {
+                 symbol: pair
+             };
+        }
+        
+        if (!data.parameters) {
+            data.parameters = {};
+        }
+        data.parameters.api_key_id = parseInt(apiKeyId);
+        // data.parameters.exchange = exchange;
+        data.parameters.kline_interval = klineInterval;
+        data.parameters.position_mode = positionMode;
+        data.parameters.tdMode = marginMode;
+        data.parameters.execution_type = executionType;
+        if (amountValue) {
+            data.parameters.trade_amount = parseFloat(amountValue);
+        }
+        if (leverageValue) {
+            data.parameters.leverage = parseFloat(leverageValue);
+        }
+        if (maxDailyLossValue) {
+            data.max_daily_loss = parseFloat(maxDailyLossValue);
+        }
+        if (maxDailyLossCountValue) {
+            data.max_daily_loss_count = parseInt(maxDailyLossCountValue);
+        }
+        
+        // 添加风险管理参数 (已移除)
+        // data.stop_loss = 0;
+        
+        // 发送请求
+        const url = id ? `/api/strategy/${id}` : '/api/strategy';
+        const method = id ? 'PUT' : 'POST';
+        
+        // 显示加载状态
+        const submitBtn = document.querySelector('#strategy-form button[type="submit"]');
+        CommonUtils.showLoadingState(submitBtn, '保存中...');
+        
+        fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => {
+            if (!response.ok) {
+                return response.text().then(text => {
+                    throw new Error(`HTTP Error ${response.status}: ${text.substring(0, 100)}`);
+                });
+            }
+            return response.json();
+        })
+        .then(result => {
+            if (result.success) {
+                closeStrategyModal();
+                location.reload();
+            } else {
+                CommonUtils.showToast('保存失败: ' + result.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error saving strategy:', error);
+            CommonUtils.showToast('保存失败: ' + error.message, 'error');
+        })
+        .finally(() => {
+            // 恢复按钮状态
+            CommonUtils.hideLoadingState(submitBtn);
+        });
+    });
+
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        refreshStrategyTypes();
+    });
+    // 将函数挂载到 window 对象以便 onclick 调用
+    window.showStrategyModal = showStrategyModal;
+    window.closeStrategyModal = closeStrategyModal;
+    window.editStrategy = editStrategy;
+    window.deleteStrategy = deleteStrategy;
+    window.toggleStrategy = toggleStrategy;
+    window.runDailyReview = runDailyReview;
+    window.updateStrategyParams = updateStrategyParams;
+    window.refreshStrategyTypes = refreshStrategyTypes;
+    window.loadApiKeys = loadApiKeys;
+    window.updatePairInput = updatePairInput;
+    window.toggleAllStrategies = toggleAllStrategies;
+    window.handleToggleAllClick = handleToggleAllClick;
+    window.showPerformanceStats = showPerformanceStats;
+    window.restoreStrategy = restoreStrategy;
+    window.deleteTrashedStrategy = deleteTrashedStrategy;
+</script>
+{% endblock %}

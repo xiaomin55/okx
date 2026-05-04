@@ -1,0 +1,772 @@
+{% extends "base.html" %}
+
+{% block title %}仪表板 - OKX自动交易系统{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-base-200 py-8">
+    <div class="container mx-auto px-4 max-w-7xl">
+        
+        <!-- Header Section -->
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-base-content">交易仪表板</h1>
+                <p class="text-base-content/50 mt-1">实时监控您的交易策略和市场动态</p>
+            </div>
+            <div class="flex flex-wrap gap-3">
+                <button id="refresh-btn" class="btn btn-ghost bg-base-100 border border-base-200 shadow-sm hover:bg-base-200 hover:shadow-md transition-all text-base-content">
+                    <i class="fas fa-sync-alt mr-2"></i>刷新数据
+                </button>
+                <a href="{{ url_for('strategies') }}" class="btn btn-primary shadow-lg shadow-blue-500/30 border-none bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white">
+                    <i class="fas fa-robot mr-2"></i>策略管理
+                </a>
+            </div>
+        </div>
+        
+        <!-- Stats Overview -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+            <!-- System Status -->
+            <div class="card bg-base-100 shadow-sm border border-base-200 hover:shadow-md transition-shadow">
+                <div class="card-body p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs text-base-content/50 font-semibold uppercase tracking-wide mb-1">系统状态</div>
+                            <div class="text-2xl font-bold text-base-content flex items-center gap-2" id="status-value">
+                                <span class="loading loading-spinner loading-sm"></span>
+                            </div>
+                        </div>
+                        <div class="w-12 h-12 rounded-full bg-blue-500/10 text-blue-600 flex items-center justify-center text-xl">
+                            <i class="fas fa-server"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4 flex items-center text-xs">
+                        <span class="badge badge-success badge-sm gap-1 pl-1 pr-2">
+                            <i class="fas fa-circle text-[8px]"></i> 正常运行
+                        </span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Today's PnL -->
+            <div class="card bg-base-100 shadow-sm border border-base-200 hover:shadow-md transition-shadow">
+                <div class="card-body p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs text-base-content/50 font-semibold uppercase tracking-wide mb-1">今日收益</div>
+                            <div class="text-2xl font-bold text-base-content" id="profit-value">0.00 USDT</div>
+                        </div>
+                        <div class="w-12 h-12 rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center text-xl">
+                            <i class="fas fa-chart-line"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-xs text-base-content/50" id="profit-change">
+                        较昨日 <span class="text-base-content/50">--</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Active Strategies -->
+            <div class="card bg-base-100 shadow-sm border border-base-200 hover:shadow-md transition-shadow">
+                <div class="card-body p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs text-base-content/50 font-semibold uppercase tracking-wide mb-1">活跃策略</div>
+                            <div class="text-2xl font-bold text-base-content" id="active-strategies">{{ active_strategies }}</div>
+                        </div>
+                        <div class="w-12 h-12 rounded-full bg-purple-500/10 text-purple-600 flex items-center justify-center text-xl">
+                            <i class="fas fa-chess-knight"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-xs text-base-content/50">
+                        总策略数 <span class="font-medium text-base-content">{{ total_strategies }}</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Today's Trades -->
+            <div class="card bg-base-100 shadow-sm border border-base-200 hover:shadow-md transition-shadow">
+                <div class="card-body p-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs text-base-content/50 font-semibold uppercase tracking-wide mb-1">今日交易</div>
+                            <div class="text-2xl font-bold text-base-content" id="today-trades">0</div>
+                        </div>
+                        <div class="w-12 h-12 rounded-full bg-orange-500/10 text-orange-500 flex items-center justify-center text-xl">
+                            <i class="fas fa-exchange-alt"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-xs text-base-content/50">
+                        历史总计 <span class="font-medium text-base-content" id="total-trades">{{ total_trades }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Charts Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-header px-6 py-4 border-b border-base-200 flex justify-between items-center">
+                    <h3 class="font-bold text-base-content flex items-center gap-2">
+                        <i class="fas fa-chart-bar text-blue-500"></i> 交易量趋势
+                    </h3>
+                    <span class="text-xs text-base-content/50 bg-base-200 px-2 py-1 rounded">最近7天</span>
+                </div>
+                <div class="card-body p-6">
+                    <div class="chart-container h-72 w-full">
+                        <canvas id="volumeChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="card bg-base-100 shadow-sm border border-base-200">
+                <div class="card-header px-6 py-4 border-b border-base-200 flex justify-between items-center">
+                    <h3 class="font-bold text-base-content flex items-center gap-2">
+                        <i class="fas fa-chart-pie text-purple-500"></i> 策略分布
+                    </h3>
+                    <span class="text-xs text-base-content/50 bg-base-200 px-2 py-1 rounded">活跃策略</span>
+                </div>
+                <div class="card-body p-6">
+                    <div class="chart-container h-72 w-full">
+                        <canvas id="strategyChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Positions Management -->
+        <div class="card bg-base-100 shadow-sm border border-base-200 mb-8 overflow-hidden">
+            <div class="card-header px-6 py-4 border-b border-base-200 flex flex-col sm:flex-row justify-between items-center gap-4">
+                <h3 class="font-bold text-base-content flex items-center gap-2">
+                    <i class="fas fa-wallet text-emerald-500"></i> 持仓管理
+                </h3>
+                <div class="flex gap-2">
+                    <button id="refresh-positions" class="btn btn-sm btn-ghost text-base-content/70 hover:bg-base-200">
+                        <i class="fas fa-sync-alt mr-1"></i>刷新
+                    </button>
+                    <button id="sync-positions" class="btn btn-sm btn-outline btn-primary">
+                        <i class="fas fa-cloud-download-alt mr-1"></i>同步持仓
+                    </button>
+                </div>
+            </div>
+            <div class="card-body p-0">
+                <!-- Position Stats -->
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-4 p-6 bg-base-200/50 border-b border-base-200">
+                    <div class="stat p-0">
+                        <div class="stat-title text-xs text-base-content/50 mb-1">持仓数量</div>
+                        <div class="stat-value text-lg text-base-content" id="total-positions">0</div>
+                    </div>
+                    <div class="stat p-0">
+                        <div class="stat-title text-xs text-base-content/50 mb-1">未实现盈亏</div>
+                        <div class="stat-value text-lg text-base-content" id="total-unrealized-pnl">0.00 USDT</div>
+                    </div>
+                    <div class="stat p-0">
+                        <div class="stat-title text-xs text-base-content/50 mb-1">已实现盈亏</div>
+                        <div class="stat-value text-lg text-base-content" id="total-realized-pnl">0.00 USDT</div>
+                    </div>
+                    <div class="stat p-0">
+                        <div class="stat-title text-xs text-base-content/50 mb-1">总仓位价值</div>
+                        <div class="stat-value text-lg text-base-content" id="total-position-value">0.00 USDT</div>
+                    </div>
+                </div>
+                
+                <!-- Position List -->
+                <div class="overflow-x-auto">
+                    <table class="table w-full">
+                        <thead>
+                            <tr class="bg-base-200 text-base-content/50 text-xs uppercase font-medium">
+                                <th class="pl-6 font-medium">交易对</th>
+                                <th class="font-medium">策略</th>
+                                <th class="font-medium">方向</th>
+                                <th class="font-medium">数量</th>
+                                <th class="font-medium">均价</th>
+                                <th class="font-medium">现价</th>
+                                <th class="font-medium">未实现盈亏</th>
+                                <th class="font-medium">已实现盈亏</th>
+                                <th class="font-medium pr-6 text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="positions-list" class="text-sm divide-y divide-base-200">
+                            <!-- 动态加载仓位列表 -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- Empty State -->
+                <div id="no-positions" class="text-center py-12 text-base-content/50 hidden">
+                    <div class="w-16 h-16 bg-base-200 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i class="fas fa-box-open text-2xl text-base-content/50"></i>
+                    </div>
+                    <p class="text-sm font-medium text-base-content/70">暂无持仓仓位</p>
+                    <p class="text-xs text-base-content/50 mt-1">当策略触发交易时会自动创建仓位</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Recent Trades -->
+        <div class="card bg-base-100 shadow-sm border border-base-200 overflow-hidden">
+            <div class="card-header px-6 py-4 border-b border-base-200 flex justify-between items-center bg-base-200/50">
+                <h3 class="font-bold text-base-content flex items-center gap-2">
+                    <i class="fas fa-history text-base-content/50"></i> 最近交易记录
+                </h3>
+                <a href="{{ url_for('trades') }}" class="btn btn-xs btn-ghost text-blue-600 hover:text-blue-700">
+                    查看全部 <i class="fas fa-arrow-right ml-1"></i>
+                </a>
+            </div>
+            <div class="card-body p-0">
+                <div class="overflow-x-auto">
+                    <table class="table w-full">
+                        <thead>
+                            <tr class="bg-base-200 text-base-content/50 text-xs uppercase font-medium">
+                                <th class="pl-6 font-medium">时间</th>
+                                <th class="font-medium">策略</th>
+                                <th class="font-medium">交易对</th>
+                                <th class="font-medium">方向</th>
+                                <th class="font-medium">价格</th>
+                                <th class="font-medium">数量</th>
+                                <th class="font-medium">盈亏</th>
+                                <th class="font-medium pr-6 text-right">状态</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-sm divide-y divide-base-200">
+                            {% for trade in recent_trades %}
+                            <tr class="hover:bg-base-200 transition-colors">
+                                <td class="pl-6 text-base-content/50 font-mono text-xs">{{ trade.executed_at.strftime('%m-%d %H:%M') if trade.executed_at else trade.created_at.strftime('%m-%d %H:%M') }}</td>
+                                <td class="font-medium text-base-content">
+                                    <span class="badge badge-ghost badge-sm font-normal">{{ trade.strategy.name }}</span>
+                                </td>
+                                <td class="font-medium text-base-content">{{ trade.symbol }}</td>
+                                <td>
+                                    {% if trade.side|lower == 'buy' %}
+                                        <span class="badge badge-success badge-sm bg-green-500/10 text-green-700 border-green-200 font-medium">买入</span>
+                                    {% else %}
+                                        <span class="badge badge-error badge-sm bg-red-500/10 text-red-700 border-red-200 font-medium">卖出</span>
+                                    {% endif %}
+                                </td>
+                                <td class="font-mono text-xs text-base-content/70">{{ trade.price }}</td>
+                                <td class="font-mono text-xs text-base-content/70">{{ trade.quantity }}</td>
+                                <td>
+                                    {% if trade.closed_pnl is not none %}
+                                        {% set net_pnl = trade.net_pnl %}
+                                        {% if net_pnl > 0 %}
+                                            <span class="text-green-600 font-medium">+{{ "%.2f"|format(net_pnl) }}</span>
+                                        {% elif net_pnl < 0 %}
+                                            <span class="text-red-600 font-medium">{{ "%.2f"|format(net_pnl) }}</span>
+                                        {% else %}
+                                            <span class="text-base-content/50">0.00</span>
+                                        {% endif %}
+                                    {% else %}
+                                        <span class="text-base-content/50">-</span>
+                                    {% endif %}
+                                </td>
+                                <td class="pr-6 text-right">
+                                    {% if trade.status == 'filled' or trade.status == 'closed' %}
+                                        <i class="fas fa-check-circle text-green-500" title="已成交"></i>
+                                    {% elif trade.status == 'partially_filled' %}
+                                        <i class="fas fa-adjust text-warning" title="部分成交"></i>
+                                    {% elif trade.status == 'open' %}
+                                        <i class="fas fa-spinner fa-spin text-blue-500" title="进行中"></i>
+                                    {% else %}
+                                        <span class="text-base-content/50">{{ trade.status }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr>
+                                <td colspan="8" class="text-center py-12 text-base-content/50 bg-base-200/30">
+                                    <i class="fas fa-inbox text-4xl mb-3 text-gray-300"></i>
+                                    <p class="text-sm">暂无交易记录</p>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- 平仓确认模态框 (Compact) -->
+    <div id="close-position-modal" class="modal">
+        <div class="modal-box max-w-sm p-5 rounded-2xl shadow-xl">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="font-bold text-lg flex items-center gap-2 text-base-content">
+                    <i class="fas fa-exclamation-circle text-warning text-xl"></i>
+                    确认平仓
+                </h3>
+                <div class="badge badge-md font-medium" id="modal-pos-direction-badge">--</div>
+            </div>
+            
+            <div class="bg-base-200/50 rounded-xl p-4 mb-4 border border-base-200">
+                <div class="flex items-baseline justify-between mb-3 pb-3 border-b border-base-content/10">
+                    <div class="flex flex-col">
+                         <span class="font-bold text-base text-base-content" id="modal-pos-symbol">--</span>
+                         <span class="text-xs text-base-content/50 mt-0.5" id="modal-pos-strategy">--</span>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-lg font-bold font-mono leading-none" id="modal-pos-pnl">--</div>
+                        <div class="text-xs opacity-70 font-mono mt-1" id="modal-pos-pnl-ratio">--</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+                    <div>
+                        <div class="text-base-content/50 mb-0.5">持仓数量</div>
+                        <div class="font-mono font-medium text-sm" id="modal-pos-quantity">--</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-base-content/50 mb-0.5">持仓价值</div>
+                        <div class="font-mono font-medium text-sm" id="modal-pos-value">--</div>
+                    </div>
+                    <div>
+                        <div class="text-base-content/50 mb-0.5">开仓均价</div>
+                        <div class="font-mono text-base-content/80" id="modal-pos-avg-price">--</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-base-content/50 mb-0.5">当前市价</div>
+                        <div class="font-mono text-base-content/80" id="modal-pos-current-price">--</div>
+                    </div>
+                </div>
+            </div>
+            
+            <p class="text-sm text-base-content/70 mb-5 text-center px-2">
+                确定以<span class="font-bold text-warning">市价</span>立即平掉该仓位吗？
+            </p>
+
+            <div class="grid grid-cols-2 gap-3">
+                <button class="btn btn-sm h-10 btn-ghost font-normal" onclick="document.getElementById('close-position-modal').classList.remove('modal-open')">取消</button>
+                <button id="confirm-close-btn" class="btn btn-sm h-10 btn-error text-white gap-2 shadow-sm">
+                    <i class="fas fa-gavel text-xs"></i> 确认平仓
+                </button>
+            </div>
+        </div>
+        <form method="dialog" class="modal-backdrop bg-base-300/50 backdrop-blur-sm">
+            <button onclick="document.getElementById('close-position-modal').classList.remove('modal-open')">close</button>
+        </form>
+    </div>
+</div>
+
+<!-- 脚本引用 -->
+<script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+<script>
+    // 全局变量存储当前仓位数据
+    let currentPositions = [];
+
+    // 页面加载完成后执行
+    document.addEventListener('DOMContentLoaded', function() {
+        initCharts();
+        refreshData();
+        loadPositions();
+        
+        // 绑定按钮事件
+        document.getElementById('refresh-btn').addEventListener('click', function() {
+            refreshData({ showLoading: true });
+            loadPositions();
+            showToast('数据已刷新', 'success');
+        });
+        
+        document.getElementById('refresh-positions').addEventListener('click', loadPositions);
+        document.getElementById('sync-positions').addEventListener('click', syncPositions);
+        document.getElementById('confirm-close-btn').addEventListener('click', executeClosePosition);
+        
+        // 定时刷新 (每5秒)
+        setInterval(function() {
+            refreshData();
+            loadPositions();
+        }, 5000);
+    });
+    
+    // 初始化图表
+    function initCharts() {
+        // 交易量图表
+        const volumeCtx = document.getElementById('volumeChart').getContext('2d');
+        window.volumeChart = new Chart(volumeCtx, {
+            type: 'bar',
+            data: {
+                labels: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+                datasets: [{
+                    label: '交易量 (USDT)',
+                    data: [0, 0, 0, 0, 0, 0, 0],
+                    backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                    borderColor: 'rgb(59, 130, 246)',
+                    borderWidth: 1,
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        grid: {
+                            color: 'rgba(0, 0, 0, 0.05)'
+                        }
+                    },
+                    x: {
+                        grid: {
+                            display: false
+                        }
+                    }
+                }
+            }
+        });
+        
+        // 策略分布图表
+        const strategyCtx = document.getElementById('strategyChart').getContext('2d');
+        window.strategyChart = new Chart(strategyCtx, {
+            type: 'doughnut',
+            data: {
+                labels: ['网格策略', '趋势跟踪', '剥头皮', '其他'],
+                datasets: [{
+                    data: [30, 20, 15, 35],
+                    backgroundColor: [
+                        'rgba(59, 130, 246, 0.8)',
+                        'rgba(16, 185, 129, 0.8)',
+                        'rgba(245, 158, 11, 0.8)',
+                        'rgba(139, 92, 246, 0.8)'
+                    ],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'right',
+                        labels: {
+                            usePointStyle: true,
+                            padding: 20
+                        }
+                    }
+                },
+                cutout: '70%'
+            }
+        });
+    }
+    
+    // 刷新数据
+    function refreshData(options = {}) {
+        const refreshBtn = document.getElementById('refresh-btn');
+        const showLoading = options.showLoading === true;
+        if (showLoading) {
+            refreshBtn.classList.add('loading');
+        }
+        
+        fetch('/api/dashboard/stats')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    updateStats(data.stats);
+                    updateCharts(data.charts);
+                }
+            })
+            .catch(error => console.error('Error fetching stats:', error))
+            .finally(() => {
+                refreshBtn.classList.remove('loading');
+            });
+    }
+    
+    // 更新统计数据
+    function updateStats(stats) {
+        document.getElementById('status-value').innerHTML = 
+            stats.system_status === 'running' ? 
+            '<span class="text-green-600">运行中</span>' : 
+            '<span class="text-red-600">已停止</span>';
+            
+        document.getElementById('profit-value').textContent = formatMoney(stats.today_profit);
+        
+        // 更新活跃策略数
+        if(document.getElementById('active-strategies')) {
+            document.getElementById('active-strategies').textContent = stats.active_strategies_count;
+        }
+        
+        // 更新今日交易数
+        if(document.getElementById('today-trades')) {
+            document.getElementById('today-trades').textContent = stats.today_trades_count || 0;
+        }
+        
+        // 计算涨跌幅样式
+        const changeElem = document.getElementById('profit-change');
+        if (stats.profit_change >= 0) {
+            changeElem.innerHTML = `较昨日 <span class="text-green-500"><i class="fas fa-arrow-up"></i> ${stats.profit_change}%</span>`;
+        } else {
+            changeElem.innerHTML = `较昨日 <span class="text-red-500"><i class="fas fa-arrow-down"></i> ${Math.abs(stats.profit_change)}%</span>`;
+        }
+    }
+    
+    // 更新图表数据
+    function updateCharts(chartData) {
+        if (chartData.volume) {
+            window.volumeChart.data.labels = chartData.volume.labels;
+            window.volumeChart.data.datasets[0].data = chartData.volume.data;
+            window.volumeChart.update();
+        }
+        
+        if (chartData.strategy) {
+            window.strategyChart.data.labels = chartData.strategy.labels;
+            window.strategyChart.data.datasets[0].data = chartData.strategy.data;
+            window.strategyChart.update();
+        }
+    }
+    
+    // 加载仓位信息
+    function loadPositions() {
+        const tbody = document.getElementById('positions-list');
+        const emptyState = document.getElementById('no-positions');
+        const table = tbody.closest('table');
+        
+        fetch('/api/positions')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success && data.positions && data.positions.length > 0) {
+                    currentPositions = data.positions;
+                    tbody.innerHTML = '';
+                    emptyState.classList.add('hidden');
+                    table.classList.remove('hidden');
+                    
+                    let totalUnrealized = 0;
+                    let totalRealized = 0;
+                    let totalValue = 0;
+                    
+                    data.positions.forEach(pos => {
+                        const row = document.createElement('tr');
+                        row.className = 'hover:bg-base-200 transition-colors';
+                        
+                        // 盈亏颜色
+                        const pnlClass = pos.unrealized_pnl >= 0 ? 'text-green-600' : 'text-red-600';
+                        const pnlSign = pos.unrealized_pnl >= 0 ? '+' : '';
+                        
+                        const realizedClass = pos.realized_pnl >= 0 ? 'text-green-600' : 'text-red-600';
+                        const realizedSign = pos.realized_pnl >= 0 ? '+' : '';
+                        
+                        // 方向标签
+                        const sideBadge = pos.direction.toLowerCase() === 'long' ? 
+                            '<span class="badge badge-success badge-sm bg-green-500/10 text-green-700 border-green-200 font-medium">做多</span>' : 
+                            '<span class="badge badge-error badge-sm bg-red-500/10 text-red-700 border-red-200 font-medium">做空</span>';
+                            
+                        row.innerHTML = `
+                            <td class="pl-6 font-medium text-base-content">${pos.symbol}</td>
+                            <td><span class="badge badge-ghost badge-sm font-normal">${pos.strategy_name}</span></td>
+                            <td>${sideBadge}</td>
+                            <td class="font-mono text-xs text-base-content/70">${pos.quantity}</td>
+                            <td class="font-mono text-xs text-base-content/70">${pos.avg_entry_price}</td>
+                            <td class="font-mono text-xs text-base-content/70">${pos.current_price}</td>
+                            <td class="${pnlClass} font-medium">${pnlSign}${formatMoney(pos.unrealized_pnl)}</td>
+                            <td class="${realizedClass} font-medium">${realizedSign}${formatMoney(pos.realized_pnl)}</td>
+                            <td class="pr-6 text-right">
+                                <button onclick="closePosition('${pos.id}')" class="btn btn-xs btn-error btn-outline hover:bg-red-500/10">
+                                    平仓
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(row);
+                        
+                        totalUnrealized += parseFloat(pos.unrealized_pnl);
+                        totalRealized += parseFloat(pos.realized_pnl);
+                        totalValue += parseFloat(pos.current_value);
+                    });
+                    
+                    // 更新汇总数据
+                    document.getElementById('total-positions').textContent = data.positions.length;
+                    
+                    const totalUnrealizedElem = document.getElementById('total-unrealized-pnl');
+                    totalUnrealizedElem.textContent = (totalUnrealized >= 0 ? '+' : '') + formatMoney(totalUnrealized);
+                    totalUnrealizedElem.className = `stat-value text-lg ${totalUnrealized >= 0 ? 'text-green-600' : 'text-red-600'}`;
+                    
+                    const totalRealizedElem = document.getElementById('total-realized-pnl');
+                    totalRealizedElem.textContent = (totalRealized >= 0 ? '+' : '') + formatMoney(totalRealized);
+                    totalRealizedElem.className = `stat-value text-lg ${totalRealized >= 0 ? 'text-green-600' : 'text-red-600'}`;
+                    
+                    document.getElementById('total-position-value').textContent = formatMoney(totalValue);
+                    
+                } else {
+                    tbody.innerHTML = '';
+                    table.classList.add('hidden');
+                    emptyState.classList.remove('hidden');
+                    
+                    // 重置汇总
+                    document.getElementById('total-positions').textContent = '0';
+                    document.getElementById('total-unrealized-pnl').textContent = '0.00 USDT';
+                    document.getElementById('total-realized-pnl').textContent = '0.00 USDT';
+                    document.getElementById('total-position-value').textContent = '0.00 USDT';
+                }
+            })
+            .catch(error => {
+                console.error('Error loading positions:', error);
+                tbody.innerHTML = '<tr><td colspan="9" class="text-center text-red-500 py-4">加载失败</td></tr>';
+            });
+    }
+    
+    // 同步仓位
+    function syncPositions() {
+        const btn = document.getElementById('sync-positions');
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-1"></i>同步中';
+        btn.disabled = true;
+        
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        
+        fetch('/api/positions/sync', { 
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast('仓位同步成功', 'success');
+                    loadPositions();
+                } else {
+                    showToast('同步失败: ' + data.message, 'error');
+                }
+            })
+            .catch(error => {
+                showToast('同步请求失败', 'error');
+            })
+            .finally(() => {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+            });
+    }
+    
+    // 平仓操作
+    let targetPositionId = null;
+
+    function closePosition(positionId) {
+        targetPositionId = positionId;
+        
+        // 填充模态框信息
+        // 使用 String() 转换以确保类型匹配 (API返回的ID是数字，HTML属性中是字符串)
+        const pos = currentPositions.find(p => String(p.id) === String(positionId));
+        
+        if (pos) {
+            // 基本信息
+            document.getElementById('modal-pos-symbol').textContent = pos.symbol;
+            document.getElementById('modal-pos-strategy').textContent = pos.strategy_name || '手动交易';
+            
+            // 方向标签
+            const badge = document.getElementById('modal-pos-direction-badge');
+            if (pos.direction.toLowerCase() === 'long') {
+                badge.className = 'badge badge-md badge-success text-white gap-1';
+                badge.innerHTML = '<i class="fas fa-arrow-up text-xs"></i> 做多';
+            } else {
+                badge.className = 'badge badge-md badge-error text-white gap-1';
+                badge.innerHTML = '<i class="fas fa-arrow-down text-xs"></i> 做空';
+            }
+
+            // 数值信息
+            document.getElementById('modal-pos-quantity').textContent = pos.quantity;
+            document.getElementById('modal-pos-avg-price').textContent = parseFloat(pos.avg_entry_price).toFixed(pos.avg_entry_price < 1 ? 6 : 2);
+            document.getElementById('modal-pos-current-price').textContent = parseFloat(pos.current_price).toFixed(pos.current_price < 1 ? 6 : 2);
+            
+            // 价值计算
+            let value = pos.current_value;
+            if (!value && pos.current_price && pos.quantity) {
+                 value = pos.current_price * pos.quantity;
+            }
+            document.getElementById('modal-pos-value').textContent = value ? formatMoney(value) : '--';
+
+            // 盈亏信息
+            const pnlElem = document.getElementById('modal-pos-pnl');
+            const ratioElem = document.getElementById('modal-pos-pnl-ratio');
+            const pnlVal = parseFloat(pos.unrealized_pnl);
+            const pnlPercent = parseFloat(pos.pnl_percentage || 0);
+            
+            const isProfitable = pnlVal >= 0;
+            const colorClass = isProfitable ? 'text-success' : 'text-error';
+            const sign = isProfitable ? '+' : '';
+            
+            pnlElem.textContent = sign + formatMoney(pnlVal);
+            pnlElem.className = `text-lg font-bold font-mono leading-none ${colorClass}`;
+            
+            ratioElem.textContent = `${sign}${pnlPercent.toFixed(2)}%`;
+            ratioElem.className = `text-xs opacity-70 font-mono mt-1 ${colorClass}`;
+        }
+        
+        document.getElementById('close-position-modal').classList.add('modal-open');
+    }
+
+    function executeClosePosition() {
+        if (!targetPositionId) return;
+        
+        const btn = document.getElementById('confirm-close-btn');
+        const originalHtml = btn.innerHTML;
+        btn.innerHTML = '<span class="loading loading-spinner loading-xs"></span> 平仓中...';
+        btn.disabled = true;
+        
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+        
+        fetch(`/api/positions/${targetPositionId}/close`, { 
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({})
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    showToast('平仓指令已发送', 'success');
+                    document.getElementById('close-position-modal').classList.remove('modal-open');
+                    setTimeout(loadPositions, 1000);
+                } else {
+                    showToast('平仓失败: ' + data.message, 'error');
+                }
+            })
+            .catch(error => {
+                showToast('请求失败', 'error');
+            })
+            .finally(() => {
+                btn.innerHTML = originalHtml;
+                btn.disabled = false;
+                // 注意：这里不立即清除 targetPositionId，防止连点或逻辑问题，
+                // 但实际上成功后模态框关闭，用户无法再次点击确认按钮
+            });
+    }
+    
+    // 格式化金额
+    function formatMoney(amount) {
+        const parsedAmount = parseFloat(amount);
+        if (Number.isNaN(parsedAmount)) {
+            return '0.00 USDT';
+        }
+        return `${parsedAmount.toLocaleString('zh-CN', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        })} USDT`;
+    }
+    
+    // Toast 提示 (如果 base.html 中没有定义，这里提供一个简单的实现)
+    function showToast(message, type = 'info') {
+        // 检查页面是否已有 toast 容器
+        let container = document.querySelector('.toast-container');
+        if (!container) {
+            container = document.createElement('div');
+            container.className = 'toast toast-top toast-end z-50 toast-container';
+            document.body.appendChild(container);
+        }
+        
+        const alert = document.createElement('div');
+        let alertClass = 'alert-info';
+        if (type === 'success') alertClass = 'alert-success';
+        if (type === 'error') alertClass = 'alert-error';
+        if (type === 'warning') alertClass = 'alert-warning';
+        
+        alert.className = `alert ${alertClass} shadow-lg mb-2`;
+        alert.innerHTML = `<span>${message}</span>`;
+        
+        container.appendChild(alert);
+        
+        setTimeout(() => {
+            alert.remove();
+        }, 3000);
+    }
+</script>
+{% endblock %}

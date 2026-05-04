@@ -1,0 +1,524 @@
+{% extends "base.html" %}
+
+{% block title %}交易记录{% endblock %}
+
+{% block content %}
+<!-- CSRF Token -->
+<input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
+<div class="min-h-screen bg-base-200 py-8">
+    <div class="container mx-auto px-4">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-base-content">交易历史记录</h1>
+                <p class="text-base-content/70 mt-2">查看和分析您的交易历史</p>
+            </div>
+            <div class="flex space-x-2">
+                <button id="batch-delete-btn" class="btn btn-error text-white hover:shadow-lg transition-all duration-300 hidden" onclick="batchDeleteTrades()">
+                    <i class="fas fa-trash-alt mr-2"></i>批量删除
+                </button>
+                <button class="btn btn-secondary hover:shadow-lg transition-all duration-300" onclick="syncHistoryTrades()">
+                    <i class="fas fa-sync mr-2"></i>同步历史
+                </button>
+                <button class="btn btn-primary hover:shadow-lg transition-all duration-300" onclick="exportTrades()">
+                    <i class="fas fa-file-export mr-2"></i>导出记录
+                </button>
+            </div>
+        </div>
+        
+        <!-- 筛选器 -->
+        <div class="card bg-base-100 shadow-lg rounded-2xl mb-6 overflow-hidden">
+            <div class="card-body p-6">
+                <h2 class="card-title text-base-content mb-4">筛选条件</h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text text-base-content">交易对</span>
+                        </label>
+                        <select id="filter-pair" class="select select-bordered rounded-lg focus:ring-2 focus:ring-blue-500">
+                            <option value="">全部</option>
+                            {% for pair in pairs %}
+                            <option value="{{ pair }}" {% if request.args.get('pair') == pair %}selected{% endif %}>{{ pair }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text text-base-content">策略</span>
+                        </label>
+                        <select id="filter-strategy" class="select select-bordered rounded-lg focus:ring-2 focus:ring-blue-500">
+                            <option value="">全部</option>
+                            {% for strategy in strategies %}
+                            <option value="{{ strategy.id }}" {% if request.args.get('strategy') and request.args.get('strategy')|int == strategy.id %}selected{% endif %}>{{ strategy.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    
+                    <div class="form-control">
+                        <label class="label">
+                            <span class="label-text text-base-content">日期范围</span>
+                        </label>
+                        <div class="flex space-x-2">
+                            <input type="date" id="filter-start-date" class="input input-bordered w-full rounded-lg focus:ring-2 focus:ring-blue-500" value="{{ request.args.get('start_date', '') }}">
+                            <input type="date" id="filter-end-date" class="input input-bordered w-full rounded-lg focus:ring-2 focus:ring-blue-500" value="{{ request.args.get('end_date', '') }}">
+                        </div>
+                    </div>
+                    
+                    <div class="form-control flex items-end">
+                        <button class="btn btn-primary rounded-lg hover:shadow-lg transition-all duration-300" onclick="applyFilters()">
+                            <i class="fas fa-filter mr-2"></i>筛选
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 交易统计 -->
+        <div class="stats stats-vertical lg:stats-horizontal shadow-lg rounded-2xl mb-6 w-full bg-base-100">
+            <div class="stat">
+                <div class="stat-figure text-primary">
+                    <i class="fas fa-chart-line text-3xl"></i>
+                </div>
+                <div class="stat-title text-base-content/70">总交易数</div>
+                <div class="stat-value text-base-content">{{ stats.total_trades }}</div>
+                <div class="stat-desc text-base-content/50">所有交易记录</div>
+            </div>
+            
+            <div class="stat">
+                <div class="stat-figure text-success">
+                    <i class="fas fa-arrow-up text-3xl"></i>
+                </div>
+                <div class="stat-title text-base-content/70">盈利交易</div>
+                <div class="stat-value text-success">{{ stats.profitable_trades }}</div>
+                <div class="stat-desc text-base-content/50">{{ "%.2f"|format(stats.win_rate * 100) }}% 胜率</div>
+            </div>
+            
+            <div class="stat">
+                <div class="stat-figure text-error">
+                    <i class="fas fa-arrow-down text-3xl"></i>
+                </div>
+                <div class="stat-title text-base-content/70">亏损交易</div>
+                <div class="stat-value text-error">{{ stats.loss_trades }}</div>
+                <div class="stat-desc text-base-content/50">{{ "%.2f"|format(stats.profit_factor) }} 盈亏比</div>
+            </div>
+
+            <div class="stat">
+                <div class="stat-figure text-warning">
+                    <i class="fas fa-balance-scale text-3xl"></i>
+                </div>
+                <div class="stat-title text-base-content/70">持仓/保本</div>
+                <div class="stat-value text-warning">{{ stats.breakeven_trades }}</div>
+                <div class="stat-desc text-base-content/50">无已实现盈亏</div>
+            </div>
+            
+            <div class="stat">
+                <div class="stat-figure text-info">
+                    <i class="fas fa-coins text-3xl"></i>
+                </div>
+                <div class="stat-title text-base-content/70">总盈亏</div>
+                <div class="stat-value {% if stats.total_pnl >= 0 %}text-success{% else %}text-error{% endif %}">
+                    {{ "%.2f"|format(stats.total_pnl) }} USDT
+                </div>
+                <div class="stat-desc text-base-content/50">{{ "%.2f"|format(stats.roi * 100) }}% 投资回报率</div>
+            </div>
+        </div>
+        
+        <!-- 交易记录表格 -->
+        <div class="card bg-base-100 shadow-lg rounded-2xl overflow-hidden border border-base-200">
+            <div class="card-body p-0">
+                <div class="overflow-x-auto">
+                    <table class="table table-zebra w-full">
+                        <thead class="bg-base-200 text-sm">
+                            <tr>
+                                <th class="w-10">
+                                    <label>
+                                        <input type="checkbox" class="checkbox checkbox-sm" id="select-all" onclick="toggleSelectAll()">
+                                    </label>
+                                </th>
+                                <th class="text-base-content/70 font-bold whitespace-nowrap">时间</th>
+                                <th class="text-base-content/70 font-bold whitespace-nowrap">交易对</th>
+                                <th class="text-base-content/70 font-bold whitespace-nowrap">策略</th>
+                                <th class="text-base-content/70 font-bold text-center whitespace-nowrap">方向</th>
+                                <th class="text-base-content/70 font-bold text-right whitespace-nowrap">成交均价</th>
+                                <th class="text-base-content/70 font-bold text-right whitespace-nowrap">成交数量</th>
+                                <th class="text-base-content/70 font-bold text-right whitespace-nowrap">手续费</th>
+                                <th class="text-base-content/70 font-bold text-right whitespace-nowrap">已实现盈亏</th>
+                                <th class="text-base-content/70 font-bold text-center whitespace-nowrap">状态</th>
+                                <th class="text-base-content/70 font-bold text-center whitespace-nowrap">详情</th>
+                                <th class="text-base-content/70 font-bold text-center whitespace-nowrap">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody class="text-sm">
+                            {% for trade in trades %}
+                            <tr class="group hover:bg-base-200 transition-colors duration-200 border-b border-base-200 
+                                       {% if trade.closed_pnl and trade.closed_pnl > 0 %}bg-green-500/10/30{% elif trade.closed_pnl and trade.closed_pnl < 0 %}bg-red-500/10/30{% endif %}">
+                                <th>
+                                    <label>
+                                        <input type="checkbox" class="checkbox checkbox-sm trade-checkbox" value="{{ trade.id }}" onclick="updateBatchDeleteButton()">
+                                    </label>
+                                </th>
+                                <td class="text-base-content/50 whitespace-nowrap">{{ trade.executed_at.strftime('%m-%d %H:%M') if trade.executed_at else trade.created_at.strftime('%m-%d %H:%M') }}</td>
+                                <td>
+                                    <div class="font-bold text-base-content">{{ trade.symbol }}</div>
+                                    <div class="text-xs text-gray-400">{{ trade.leverage }}x {{ '全仓' if trade.margin_mode == 'cross' else '逐仓' }}</div>
+                                </td>
+                                <td class="whitespace-nowrap">
+                                    {% if trade.strategy %}
+                                        <div class="badge badge-ghost badge-sm">{{ trade.strategy.name }}</div>
+                                    {% elif trade.notes and '[原策略:' in trade.notes %}
+                                        <span class="text-gray-400 italic text-xs" title="{{ trade.notes }}">{{ trade.notes.split('[原策略:')[1].split(']')[0] }} (已删)</span>
+                                    {% else %}
+                                        <span class="text-gray-300 text-xs">-</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge {% if trade.side == 'buy' %}badge-success bg-green-100 text-green-700 border-green-200{% else %}badge-error bg-red-100 text-red-700 border-red-200{% endif %} badge-md font-bold whitespace-nowrap">
+                                        {{ '做多' if trade.side == 'buy' else '做空' }}
+                                    </span>
+                                </td>
+                                <td class="text-right font-mono text-base-content">
+                                    {{ "%.4f"|format(trade.avg_price) if trade.avg_price else ("%.4f"|format(trade.price)) }}
+                                </td>
+                                <td class="text-right font-mono text-base-content">
+                                    {{ "%.4f"|format(trade.executed_qty) if trade.executed_qty else ("%.4f"|format(trade.quantity)) }}
+                                </td>
+                                <td class="text-right font-mono text-base-content/50 text-xs">
+                                    {{ "%.4f"|format(trade.fee) }} {{ trade.trade_fee_asset or 'U' }}
+                                </td>
+                                <td class="text-right whitespace-nowrap">
+                                    {% if trade.closed_pnl is not none %}
+                                    {% set net_pnl = trade.net_pnl %}
+                                    <span class="font-mono font-bold text-base {% if net_pnl >= 0 %}text-green-600{% else %}text-red-600{% endif %}">
+                                        {{ "+" if net_pnl > 0 }}{{ "%.2f"|format(net_pnl) }}
+                                    </span>
+                                    {% if trade.fee %}
+                                    <div class="text-xs text-base-content/30" title="Gross PnL">
+                                         (Gross: {{ "%.2f"|format(trade.closed_pnl) }})
+                                    </div>
+                                    {% endif %}
+                                    {% else %}
+                                    <span class="text-gray-300">-</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    {% if trade.status == 'filled' %}
+                                        <div class="badge badge-success badge-xs">已成交</div>
+                                    {% elif trade.status == 'open' or trade.status == 'new' %}
+                                        <div class="badge badge-info badge-xs gap-1">
+                                            <span class="loading loading-spinner loading-xs w-2 h-2"></span>挂单
+                                        </div>
+                                    {% elif trade.status == 'partially_filled' %}
+                                        <div class="badge badge-warning badge-xs">部分成交</div>
+                                    {% else %}
+                                        <div class="badge badge-error badge-xs">{{ trade.status }}</div>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <div class="tooltip" data-tip="{{ trade.order_type }}">
+                                        <span class="text-xs text-gray-400 border border-base-200 rounded px-1">{{ '限价' if trade.order_type == 'limit' else '市价' if trade.order_type == 'market' else '其他' }}</span>
+                                    </div>
+                                </td>
+                                <td class="text-center">
+                                    <button class="btn btn-ghost btn-xs text-gray-400 hover:text-error transition-colors" onclick="deleteTrade('{{ trade.id }}')" title="删除记录">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                
+                <!-- 分页 -->
+                <div class="flex flex-col md:flex-row justify-between items-center p-6 bg-base-200 border-t border-base-200">
+                    <div class="text-sm text-base-content/70 mb-4 md:mb-0">
+                        显示第 {{ (page-1)*per_page+1 }} 到 {{ [page*per_page, total]|min }} 条记录，共 {{ total }} 条
+                    </div>
+                    <div class="join">
+                        {% if page > 1 %}
+                        <button class="join-item btn rounded-l-lg" data-page="{{ page-1 }}" onclick="changePage(parseInt(this.dataset.page, 10))">«</button>
+                        {% endif %}
+                        
+                        {% for p in range([1, page-2]|max, [pages+1, page+3]|min) %}
+                            {% if p == page %}
+                            <button class="join-item btn btn-active">{{ p }}</button>
+                            {% else %}
+                            <button class="join-item btn" data-page="{{ p }}" onclick="changePage(parseInt(this.dataset.page, 10))">{{ p }}</button>
+                            {% endif %}
+                        {% endfor %}
+                        
+                        {% if page < pages %}
+                        <button class="join-item btn rounded-r-lg" data-page="{{ page+1 }}" onclick="changePage(parseInt(this.dataset.page, 10))">»</button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // 显示Toast消息
+    function showToast(message, type = 'info') {
+        // 移除已存在的toast
+        const existingToast = document.querySelector('.fixed.top-4.right-4.z-50');
+        if (existingToast) {
+            existingToast.remove();
+        }
+        
+        // 创建新的toast
+        const toast = document.createElement('div');
+        toast.className = `alert alert-${type} shadow-lg fixed top-4 right-4 z-50 max-w-md`;
+        toast.innerHTML = `<div><span>${message}</span></div>`;
+        document.body.appendChild(toast);
+        
+        // 3秒后自动移除
+        setTimeout(() => {
+            toast.remove();
+        }, 3000);
+    }
+    
+    // 应用筛选器
+    function applyFilters() {
+        const pair = document.getElementById('filter-pair').value;
+        const strategy = document.getElementById('filter-strategy').value;
+        const startDate = document.getElementById('filter-start-date').value;
+        const endDate = document.getElementById('filter-end-date').value;
+        
+        // 构建查询参数
+        const params = new URLSearchParams();
+        if (pair) params.append('pair', pair);
+        if (strategy) params.append('strategy', strategy);
+        if (startDate) params.append('start_date', startDate);
+        if (endDate) params.append('end_date', endDate);
+        
+        // 重定向到带参数的URL
+        window.location.search = params.toString();
+    }
+    
+    // 导出交易记录
+    function exportTrades() {
+        const pair = document.getElementById('filter-pair').value;
+        const strategy = document.getElementById('filter-strategy').value;
+        const startDate = document.getElementById('filter-start-date').value;
+        const endDate = document.getElementById('filter-end-date').value;
+        
+        // 获取CSRF token
+        const csrfToken = document.getElementById('csrf-token').value;
+        
+        // 构建导出URL
+        const params = new URLSearchParams();
+        params.append('export', 'csv');
+        if (pair) params.append('pair', pair);
+        if (strategy) params.append('strategy', strategy);
+        if (startDate) params.append('start_date', startDate);
+        if (endDate) params.append('end_date', endDate);
+        
+        // 构建完整的URL
+        const url = '/api/trades/export?' + params.toString();
+        
+        // 使用fetch API发送带CSRF token的请求
+        fetch(url, {
+            method: 'GET',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => {
+            if (response.ok) {
+                return response.blob();
+            } else {
+                throw new Error('导出失败');
+            }
+        })
+        .then(blob => {
+            // 创建下载链接
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = downloadUrl;
+            a.download = 'trades.csv';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(downloadUrl);
+            document.body.removeChild(a);
+            
+            // 显示成功提示
+            showToast('交易记录导出成功', 'success');
+        })
+        .catch(error => {
+            console.error('Export error:', error);
+            showToast('导出交易记录失败: ' + error.message, 'error');
+        });
+    }
+
+    // 同步历史成交记录
+    function syncHistoryTrades() {
+        if(!confirm('确定要同步最近30天的历史成交记录吗？这可能需要一些时间。')) {
+            return;
+        }
+        
+        const csrfToken = document.getElementById('csrf-token').value;
+        const btn = event.currentTarget; // 注意：这里需要确保调用时 event 是可用的，或者传入 this
+        // 但在 onclick="syncHistoryTrades()" 中，event 是全局的 window.event，或者我们可以传 this
+        // 简单起见，我们假设 event.target 是按钮
+        // 更安全的方式是 onclick="syncHistoryTrades(this)"
+        
+        // Let's modify the onclick to pass this, but since I already edited HTML, I'll use event.target or document.activeElement
+        // Actually event.currentTarget works in inline onclick handlers in most browsers.
+        
+        const originalText = btn.innerHTML;
+        
+        btn.disabled = true;
+        btn.innerHTML = '<span class="loading loading-spinner"></span> 同步中...';
+        
+        fetch('/trades/sync_history', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ days: 30 })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(data.message, 'success');
+                setTimeout(() => window.location.reload(), 1500);
+            } else {
+                showToast(data.message, 'error');
+            }
+        })
+        .catch(error => {
+            showToast('同步失败: ' + error.message, 'error');
+        })
+        .finally(() => {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        });
+    }
+
+    
+    // 切换页面
+    function changePage(page) {
+        const url = new URL(window.location);
+        url.searchParams.set('page', page);
+        window.location.href = url.toString();
+    }
+    
+    // 初始化日期筛选器为最近30天
+    document.addEventListener('DOMContentLoaded', function() {
+        // Only set default dates if input values are empty (not set by backend)
+        const startDateInput = document.getElementById('filter-start-date');
+        const endDateInput = document.getElementById('filter-end-date');
+        
+        if (!startDateInput.value && !endDateInput.value) {
+            const today = new Date();
+            const thirtyDaysAgo = new Date(today.getTime() - 30 * 24 * 60 * 60 * 1000);
+            
+            startDateInput.valueAsDate = thirtyDaysAgo;
+            endDateInput.valueAsDate = today;
+        }
+    });
+    
+    // 添加键盘事件支持分页
+    document.addEventListener('keydown', function(e) {
+        // 检查是否按下了左箭头键或右箭头键
+        if (e.key === 'ArrowLeft') {
+            const prevButton = document.querySelector('.join-item.btn:not(.btn-active):first-child');
+            if (prevButton) {
+                prevButton.click();
+            }
+        } else if (e.key === 'ArrowRight') {
+            const nextButton = document.querySelector('.join-item.btn:not(.btn-active):last-child');
+            if (nextButton) {
+                nextButton.click();
+            }
+        }
+    });
+
+    // 批量选择逻辑
+    function toggleSelectAll() {
+        const selectAllCheckbox = document.getElementById('select-all');
+        const checkboxes = document.querySelectorAll('.trade-checkbox');
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = selectAllCheckbox.checked;
+        });
+        updateBatchDeleteButton();
+    }
+
+    function updateBatchDeleteButton() {
+        const checkboxes = document.querySelectorAll('.trade-checkbox:checked');
+        const batchDeleteBtn = document.getElementById('batch-delete-btn');
+        if (checkboxes.length > 0) {
+            batchDeleteBtn.classList.remove('hidden');
+        } else {
+            batchDeleteBtn.classList.add('hidden');
+        }
+    }
+
+    // 删除单个交易
+    function deleteTrade(tradeId) {
+        if (!confirm('确定要删除这条交易记录吗？此操作无法撤销。')) {
+            return;
+        }
+
+        const csrfToken = document.getElementById('csrf-token').value;
+        fetch(`/trades/delete/${tradeId}`, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast('交易记录已删除', 'success');
+                setTimeout(() => window.location.reload(), 1000);
+            } else {
+                showToast('删除失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            showToast('删除请求失败', 'error');
+            console.error('Error:', error);
+        });
+    }
+
+    // 批量删除交易
+    function batchDeleteTrades() {
+        const checkboxes = document.querySelectorAll('.trade-checkbox:checked');
+        const tradeIds = Array.from(checkboxes).map(cb => parseInt(cb.value));
+
+        if (tradeIds.length === 0) return;
+
+        if (!confirm(`确定要删除选中的 ${tradeIds.length} 条交易记录吗？此操作无法撤销。`)) {
+            return;
+        }
+
+        const csrfToken = document.getElementById('csrf-token').value;
+        fetch('/trades/batch-delete', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ trade_ids: tradeIds })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showToast(data.message, 'success');
+                setTimeout(() => window.location.reload(), 1000);
+            } else {
+                showToast('批量删除失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            showToast('批量删除请求失败', 'error');
+            console.error('Error:', error);
+        });
+    }
+</script>
+{% endblock %}

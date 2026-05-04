@@ -1,0 +1,884 @@
+{% extends "base.html" %}
+
+{% block title %}用户管理{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-base-content">用户管理</h1>
+            <p class="text-base-content/70 mt-2">管理系统中的所有用户账户</p>
+        </div>
+        <button class="btn btn-primary" onclick="showUserModal()">
+            <i class="fas fa-user-plus mr-2"></i>添加用户
+        </button>
+    </div>
+    
+    <!-- 用户统计 -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+        <div class="card bg-base-100 border border-blue-100 shadow-sm hover:shadow-lg transition-all duration-300 group overflow-hidden">
+            <div class="card-body relative z-10 p-5">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-sm font-medium text-base-content/50 uppercase tracking-wider">用户总数</h2>
+                        <div class="text-3xl font-bold text-base-content mt-2">{{ users|length }}</div>
+                    </div>
+                    <div class="p-3 rounded-full bg-blue-500/10 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors">
+                        <i class="fas fa-users text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="absolute -right-6 -bottom-6 text-9xl text-blue-500/5 opacity-50 group-hover:scale-110 transition-transform duration-500 z-0">
+                <i class="fas fa-users"></i>
+            </div>
+        </div>
+        
+        <div class="card bg-base-100 border border-green-100 shadow-sm hover:shadow-lg transition-all duration-300 group overflow-hidden">
+            <div class="card-body relative z-10 p-5">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-sm font-medium text-base-content/50 uppercase tracking-wider">活跃用户</h2>
+                        <div class="text-3xl font-bold text-base-content mt-2">{{ users|selectattr('is_active', 'true')|list|length }}</div>
+                    </div>
+                    <div class="p-3 rounded-full bg-green-500/10 text-green-600 group-hover:bg-green-600 group-hover:text-white transition-colors">
+                        <i class="fas fa-user-check text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="absolute -right-6 -bottom-6 text-9xl text-green-500/5 opacity-50 group-hover:scale-110 transition-transform duration-500 z-0">
+                <i class="fas fa-user-check"></i>
+            </div>
+        </div>
+        
+        <div class="card bg-base-100 border border-amber-100 shadow-sm hover:shadow-lg transition-all duration-300 group overflow-hidden">
+            <div class="card-body relative z-10 p-5">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-sm font-medium text-base-content/50 uppercase tracking-wider">管理员</h2>
+                        <div class="text-3xl font-bold text-base-content mt-2">{{ users|selectattr('is_admin', 'true')|list|length }}</div>
+                    </div>
+                    <div class="p-3 rounded-full bg-amber-500/10 text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                        <i class="fas fa-user-shield text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="absolute -right-6 -bottom-6 text-9xl text-amber-500/5 opacity-50 group-hover:scale-110 transition-transform duration-500 z-0">
+                <i class="fas fa-user-shield"></i>
+            </div>
+        </div>
+        
+        <div class="card bg-base-100 border border-purple-100 shadow-sm hover:shadow-lg transition-all duration-300 group overflow-hidden">
+            <div class="card-body relative z-10 p-5">
+                <div class="flex justify-between items-start">
+                    <div>
+                        <h2 class="text-sm font-medium text-base-content/50 uppercase tracking-wider">普通用户</h2>
+                        <div class="text-3xl font-bold text-base-content mt-2">{{ users|selectattr('is_admin', 'false')|list|length }}</div>
+                    </div>
+                    <div class="p-3 rounded-full bg-purple-500/10 text-purple-600 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+                        <i class="fas fa-user text-xl"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="absolute -right-6 -bottom-6 text-9xl text-purple-500/5 opacity-50 group-hover:scale-110 transition-transform duration-500 z-0">
+                <i class="fas fa-user"></i>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 搜索和筛选 -->
+    <div class="card bg-base-100 shadow-sm border border-gray-100 mb-6">
+        <div class="card-body p-6">
+            <h2 class="card-title text-lg font-bold text-base-content mb-4 flex items-center">
+                <span class="w-2 h-6 bg-primary rounded mr-2"></span>
+                搜索和筛选
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-medium text-base-content/70">用户名</span>
+                    </label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                            <i class="fas fa-user"></i>
+                        </span>
+                        <input type="text" id="search-username" class="input input-bordered w-full pl-10 bg-base-200 focus:bg-base-100 transition-colors" placeholder="搜索用户名">
+                    </div>
+                </div>
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-medium text-base-content/70">邮箱</span>
+                    </label>
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                            <i class="fas fa-envelope"></i>
+                        </span>
+                        <input type="text" id="search-email" class="input input-bordered w-full pl-10 bg-base-200 focus:bg-base-100 transition-colors" placeholder="搜索邮箱">
+                    </div>
+                </div>
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-medium text-base-content/70">角色</span>
+                    </label>
+                    <select id="filter-role" class="select select-bordered w-full bg-base-200 focus:bg-base-100 transition-colors">
+                        <option value="">全部角色</option>
+                        <option value="admin">管理员</option>
+                        <option value="user">普通用户</option>
+                    </select>
+                </div>
+                <div class="form-control">
+                    <label class="label">
+                        <span class="label-text font-medium text-base-content/70">状态</span>
+                    </label>
+                    <select id="filter-status" class="select select-bordered w-full bg-base-200 focus:bg-base-100 transition-colors">
+                        <option value="">全部状态</option>
+                        <option value="active">激活</option>
+                        <option value="inactive">禁用</option>
+                    </select>
+                </div>
+            </div>
+            <div class="card-actions justify-end mt-6">
+                <button class="btn btn-ghost hover:bg-gray-100" onclick="resetFilters()">
+                    <i class="fas fa-undo mr-2"></i>重置
+                </button>
+                <button class="btn btn-primary px-8 shadow-md hover:shadow-lg transition-all" onclick="applyFilters()">
+                    <i class="fas fa-search mr-2"></i>搜索
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 用户列表 -->
+    <div class="card bg-base-100 shadow-sm border border-gray-100">
+        <div class="card-body p-0">
+            <div class="p-6 border-b border-gray-100 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <h2 class="card-title text-lg font-bold text-base-content flex items-center">
+                    <span class="w-2 h-6 bg-blue-500 rounded mr-2"></span>
+                    用户列表
+                </h2>
+                <div class="text-sm text-base-content/50 bg-base-200 px-3 py-1 rounded-full">
+                    共 <span id="user-count" class="font-bold text-blue-600">{{ users|length }}</span> 个用户
+                </div>
+            </div>
+            {% if users %}
+            <div class="overflow-x-auto">
+                <table class="table w-full" id="user-table">
+                    <thead>
+                        <tr class="bg-base-200 text-base-content/70">
+                            <th class="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider">ID</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider">用户名</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider">邮箱</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider">角色</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider">创建时间</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider">最后登录</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider">状态</th>
+                            <th class="px-6 py-4 text-left text-xs font-bold uppercase tracking-wider">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100" id="user-table-body">
+                        {% for user in users %}
+                        <tr class="hover:bg-blue-500/10/30 transition-colors duration-200 user-row group"
+                            data-user-id="{{ user.id }}"
+                            data-username="{{ user.username }}"
+                            data-email="{{ user.email }}"
+                            data-role="{{ 'admin' if user.is_admin else 'user' }}"
+                            data-status="{{ 'active' if user.is_active else 'inactive' }}"
+                            data-subscription-end="{{ user.subscription_end.strftime('%Y-%m-%dT%H:%M') if user.subscription_end else '' }}">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-base-content/50">#{{ user.id }}</td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center">
+                                    <div class="avatar placeholder mr-3">
+                                        <div class="bg-gradient-to-br from-blue-500 to-blue-600 text-white rounded-full w-10 h-10 shadow-md ring-2 ring-white group-hover:ring-blue-100 transition-all">
+                                            <span class="text-lg font-bold">{{ user.username[0] | upper }}</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-bold text-base-content">{{ user.username }}</div>
+                                        <div class="text-xs text-gray-400">用户</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-sm text-base-content/70">
+                                <div class="flex items-center">
+                                    <i class="fas fa-envelope text-gray-300 mr-2"></i>
+                                    {{ user.email }}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                {% if user.is_admin %}
+                                <div class="badge badge-primary gap-1 pl-1 pr-2 py-3 shadow-sm">
+                                    <div class="w-5 h-5 rounded-full bg-base-100/20 flex items-center justify-center">
+                                        <i class="fas fa-shield-alt text-xs"></i>
+                                    </div>
+                                    管理员
+                                </div>
+                                {% else %}
+                                <div class="badge badge-ghost gap-1 pl-1 pr-2 py-3 bg-gray-100 text-base-content/70">
+                                    <div class="w-5 h-5 rounded-full bg-base-100 flex items-center justify-center">
+                                        <i class="fas fa-user text-xs"></i>
+                                    </div>
+                                    普通用户
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-base-content/50">{{ user.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-base-content/50">
+                                {% if user.last_login %}
+                                    <span class="text-green-600 flex items-center gap-1">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
+                                        {{ user.last_login.strftime('%Y-%m-%d %H:%M') }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-gray-400">从未登录</span>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="badge {{ 'badge-success text-white' if user.is_active else 'badge-error text-white' }} gap-1 pl-1 pr-2 py-3 shadow-sm">
+                                    <div class="w-5 h-5 rounded-full bg-base-100/20 flex items-center justify-center">
+                                        <i class="fas fa-{{ 'check' if user.is_active else 'times' }} text-xs"></i>
+                                    </div>
+                                    {{ '激活' if user.is_active else '禁用' }}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <div class="flex flex-wrap gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                                    <div class="tooltip" data-tip="编辑">
+                                        <button class="btn btn-sm btn-square btn-ghost hover:bg-blue-500/10 text-blue-600 transition-colors" onclick="showUserModalFromRow(this)">
+                                            <i class="fas fa-edit"></i>
+                                        </button>
+                                    </div>
+                                    <div class="tooltip" data-tip="{{ '禁用' if user.is_active else '启用' }}">
+                                        <button class="btn btn-sm btn-square btn-ghost hover:bg-orange-50 {{ 'text-orange-500' if user.is_active else 'text-green-600' }} transition-colors" 
+                                            data-user-id="{{ user.id }}" 
+                                            data-enable="{{ 'false' if user.is_active else 'true' }}" 
+                                            onclick="toggleUser(this.dataset.userId, this.dataset.enable === 'true')">
+                                            <i class="fas fa-{{ 'ban' if user.is_active else 'check' }}"></i>
+                                        </button>
+                                    </div>
+                                    <div class="tooltip" data-tip="详情">
+                                        <button class="btn btn-sm btn-square btn-ghost hover:bg-purple-500/10 text-purple-600 transition-colors" data-user-id="{{ user.id }}" onclick="showUserDetails(this.dataset.userId)">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                    </div>
+                                    {% if user.id != current_user.id %}
+                                    <div class="tooltip" data-tip="删除">
+                                        <button class="btn btn-sm btn-square btn-ghost hover:bg-red-500/10 text-red-500 transition-colors" data-user-id="{{ user.id }}" data-username="{{ user.username }}" onclick="showDeleteModal(this.dataset.userId, this.dataset.username)">
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-16 bg-base-200">
+                <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-200 mb-4">
+                    <i class="fas fa-users text-2xl text-gray-400"></i>
+                </div>
+                <h3 class="text-lg font-medium text-base-content mb-2">暂无用户</h3>
+                <p class="text-base-content/50 mb-6">系统中还没有创建任何用户</p>
+                <button class="btn btn-primary shadow-lg hover:shadow-xl transition-all" onclick="showUserModal()">
+                    <i class="fas fa-user-plus mr-2"></i>创建第一个用户
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 用户模态框 -->
+<div id="user-modal" class="modal modal-bottom sm:modal-middle backdrop-blur-sm">
+    <div class="modal-box bg-base-100 shadow-2xl border border-gray-100">
+        <h3 class="font-bold text-lg mb-6 flex items-center text-base-content" id="modal-title">
+            <div class="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mr-3 text-primary">
+                <i class="fas fa-user"></i>
+            </div>
+            <span id="modal-title-text">添加用户</span>
+        </h3>
+        <form id="user-form">
+            <input type="hidden" id="user-id">
+            
+            <div class="form-control mb-4">
+                <label class="label">
+                    <span class="label-text font-medium text-base-content">用户名</span>
+                </label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                        <i class="fas fa-user-tag"></i>
+                    </span>
+                    <input type="text" id="user-username" class="input input-bordered w-full pl-10 bg-base-200 focus:bg-base-100 focus:border-primary transition-all" required maxlength="50" placeholder="请输入用户名">
+                </div>
+                <label class="label">
+                    <span class="label-text-alt text-base-content/50">2-50个字符</span>
+                </label>
+            </div>
+            
+            <div class="form-control mb-4">
+                <label class="label">
+                    <span class="label-text font-medium text-base-content">邮箱</span>
+                </label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                        <i class="fas fa-envelope"></i>
+                    </span>
+                    <input type="email" id="user-email" class="input input-bordered w-full pl-10 bg-base-200 focus:bg-base-100 focus:border-primary transition-all" required maxlength="100" placeholder="请输入邮箱地址">
+                </div>
+                <label class="label">
+                    <span class="label-text-alt text-base-content/50">有效的邮箱地址</span>
+                </label>
+            </div>
+            
+            <div class="form-control mb-4">
+                <label class="label">
+                    <span class="label-text font-medium text-base-content">密码</span>
+                </label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                        <i class="fas fa-lock"></i>
+                    </span>
+                    <input type="password" id="user-password" class="input input-bordered w-full pl-10 bg-base-200 focus:bg-base-100 focus:border-primary transition-all" minlength="6" maxlength="100" placeholder="请输入密码">
+                </div>
+                <label class="label">
+                    <span class="label-text-alt text-base-content/50" id="password-hint">至少6个字符</span>
+                </label>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="form-control p-3 border border-base-200 rounded-lg hover:border-primary/50 transition-colors bg-base-200/50">
+                    <label class="label cursor-pointer flex justify-between items-center h-full">
+                        <div class="flex items-center">
+                            <i class="fas fa-shield-alt text-gray-400 mr-2"></i>
+                            <span class="label-text font-medium text-base-content">管理员权限</span>
+                        </div>
+                        <input type="checkbox" id="user-is-admin" class="checkbox checkbox-primary checkbox-sm" />
+                    </label>
+                </div>
+                
+                <div class="form-control p-3 border border-base-200 rounded-lg hover:border-success/50 transition-colors bg-base-200/50">
+                    <label class="label cursor-pointer flex justify-between items-center h-full">
+                        <div class="flex items-center">
+                            <i class="fas fa-power-off text-gray-400 mr-2"></i>
+                            <span class="label-text font-medium text-base-content">账户状态</span>
+                        </div>
+                        <input type="checkbox" id="user-is-active" class="checkbox checkbox-success checkbox-sm" checked />
+                    </label>
+                </div>
+            </div>
+            
+            <div id="subscription-days-group" class="form-control mb-4">
+                <label class="label">
+                    <span class="label-text font-medium text-base-content">订阅时长(天)</span>
+                </label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                        <i class="fas fa-clock"></i>
+                    </span>
+                    <input type="number" id="user-subscription-days" class="input input-bordered w-full pl-10 bg-base-200 focus:bg-base-100 focus:border-primary transition-all" min="0" placeholder="例如: 30">
+                </div>
+                <label class="label">
+                    <span class="label-text-alt text-base-content/50">留空或0表示无订阅</span>
+                </label>
+            </div>
+
+            <div id="subscription-end-group" class="form-control mb-4 hidden">
+                <label class="label">
+                    <span class="label-text font-medium text-base-content">订阅到期时间</span>
+                </label>
+                <div class="relative">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400">
+                        <i class="fas fa-calendar-alt"></i>
+                    </span>
+                    <input type="datetime-local" id="user-subscription-end" class="input input-bordered w-full pl-10 bg-base-200 focus:bg-base-100 focus:border-primary transition-all">
+                </div>
+                <label class="label">
+                    <span class="label-text-alt text-base-content/50">留空表示无订阅</span>
+                </label>
+            </div>
+
+            <div class="modal-action pt-4 border-t border-gray-100 mt-6">
+                <button type="button" class="btn btn-ghost hover:bg-gray-100" onclick="closeUserModal()">
+                    取消
+                </button>
+                <button type="submit" class="btn btn-primary px-8 shadow-lg hover:shadow-xl transition-all">
+                    <i class="fas fa-save mr-2"></i>保存
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 删除确认模态框 -->
+<div id="deleteModal" class="modal">
+    <div class="modal-box">
+        <h3 class="font-bold text-lg flex items-center">
+            <i class="fas fa-exclamation-triangle text-yellow-500 mr-2"></i>
+            确认删除
+        </h3>
+        <p class="py-4">您确定要删除这个用户吗？此操作不可撤销。</p>
+        <div class="modal-action">
+            <button class="btn btn-outline" onclick="closeDeleteModal()">取消</button>
+            <button class="btn btn-error" id="confirmDeleteBtn">
+                <i class="fas fa-trash mr-2"></i>确认删除
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- 用户详细信息模态框 -->
+<div id="userDetailModal" class="modal">
+    <div class="modal-box max-w-2xl">
+        <h3 class="font-bold text-lg mb-4 flex items-center">
+            <i class="fas fa-user-circle mr-2"></i>
+            用户详细信息
+        </h3>
+        <div id="user-detail-content">
+            <!-- 用户详细信息将通过JavaScript动态加载 -->
+        </div>
+        <div class="modal-action">
+            <button class="btn btn-outline" onclick="closeUserDetailModal()">关闭</button>
+        </div>
+    </div>
+</div>
+
+    let userIdToDelete = null;
+    
+    // 显示删除确认模态框
+    function showDeleteModal(id, username) {
+        userIdToDelete = id;
+        document.getElementById('deleteModal').querySelector('p').textContent = 
+            `您确定要删除用户 "${username}" 吗？此操作不可撤销。`;
+        document.getElementById('deleteModal').classList.add('modal-open');
+    }
+    
+    // 关闭删除确认模态框
+    function closeDeleteModal() {
+        document.getElementById('deleteModal').classList.remove('modal-open');
+        userIdToDelete = null;
+    }
+    
+    // 确认删除用户
+    document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+        if (!userIdToDelete) return;
+        
+        fetch(`/admin/users/delete/${userIdToDelete}`, {
+            method: 'GET'
+        })
+        .then(response => {
+            // 重新加载页面以显示更新后的列表
+            location.reload();
+        })
+        .catch(error => {
+            closeDeleteModal();
+            console.error('Error deleting user:', error);
+            showNotification('删除失败', 'error');
+        });
+    });
+    
+    // 应用筛选条件
+    function applyFilters() {
+        const usernameFilter = document.getElementById('search-username').value.toLowerCase();
+        const emailFilter = document.getElementById('search-email').value.toLowerCase();
+        const roleFilter = document.getElementById('filter-role').value;
+        
+        const rows = document.querySelectorAll('.user-row');
+        let visibleCount = 0;
+        
+        rows.forEach(row => {
+            const username = row.getAttribute('data-username').toLowerCase();
+            const email = row.getAttribute('data-email').toLowerCase();
+            const role = row.getAttribute('data-role');
+            const status = row.getAttribute('data-status');
+            
+            const usernameMatch = username.includes(usernameFilter);
+            const emailMatch = email.includes(emailFilter);
+            const roleMatch = !roleFilter || role === roleFilter;
+            const statusMatch = !statusFilter || status === statusFilter;
+            
+            if (usernameMatch && emailMatch && roleMatch && statusMatch) {
+                row.style.display = '';
+                visibleCount++;
+            } else {
+                row.style.display = 'none';
+            }
+        });
+        
+        // 更新用户计数
+        document.getElementById('user-count').textContent = visibleCount;
+    }
+    
+    // 重置筛选条件
+    function resetFilters() {
+        document.getElementById('search-username').value = '';
+        document.getElementById('search-email').value = '';
+        document.getElementById('filter-role').value = '';
+        document.getElementById('filter-status').value = '';
+        applyFilters();
+    }
+    
+    // 在输入时实时搜索
+    document.getElementById('search-username').addEventListener('input', applyFilters);
+    document.getElementById('search-email').addEventListener('input', applyFilters);
+    document.getElementById('filter-role').addEventListener('change', applyFilters);
+    document.getElementById('filter-status').addEventListener('change', applyFilters);
+    
+    function showUserModalFromRow(button) {
+        const row = button.closest('.user-row');
+        if (!row) {
+            showUserModal();
+            return;
+        }
+
+        const id = Number(row.dataset.userId);
+        showUserModal({
+            id: Number.isFinite(id) ? id : row.dataset.userId,
+            username: row.dataset.username || '',
+            email: row.dataset.email || '',
+            is_admin: row.dataset.role === 'admin',
+            is_active: row.dataset.status === 'active',
+            subscription_end: row.dataset.subscriptionEnd || ''
+        });
+    }
+
+    // 显示用户模态框
+    function showUserModal(user = null) {
+        
+        if (user) {
+            // 编辑模式
+            document.getElementById('modal-title-text').textContent = '编辑用户';
+            document.getElementById('user-id').value = user.id;
+            document.getElementById('user-username').value = user.username;
+            document.getElementById('user-email').value = user.email;
+            document.getElementById('user-password').value = ''; // 清空密码字段
+            document.getElementById('user-password').removeAttribute('required');
+            document.getElementById('password-hint').textContent = '留空则不更改密码';
+            document.getElementById('user-is-admin').checked = user.is_admin;
+            document.getElementById('user-is-active').checked = user.is_active !== undefined ? user.is_active : true;
+            document.getElementById('user-subscription-end').value = user.subscription_end;
+            
+            // 显示到期时间，隐藏天数设置
+            document.getElementById('subscription-end-group').classList.remove('hidden');
+            document.getElementById('subscription-days-group').classList.add('hidden');
+        } else {
+            // 添加模式
+            document.getElementById('modal-title-text').textContent = '添加用户';
+            
+            // 清空表单
+            document.getElementById('user-form').reset();
+            document.getElementById('user-id').value = '';
+            document.getElementById('user-password').setAttribute('required', 'required');
+            document.getElementById('password-hint').textContent = '至少6个字符';
+            document.getElementById('user-is-active').checked = true;
+            
+            // 显示天数设置，隐藏到期时间
+            document.getElementById('subscription-end-group').classList.add('hidden');
+            document.getElementById('subscription-days-group').classList.remove('hidden');
+        }
+        
+        document.getElementById('user-modal').classList.add('modal-open');
+    }
+    
+    // 关闭用户模态框
+    function closeUserModal() {
+        document.getElementById('user-modal').classList.remove('modal-open');
+    }
+    
+    // 显示删除确认模态框
+    function deleteUser(id) {
+        userIdToDelete = id;
+        document.getElementById('deleteModal').classList.add('modal-open');
+    }
+    
+    // 关闭删除确认模态框
+    function closeDeleteModal() {
+        document.getElementById('deleteModal').classList.remove('modal-open');
+        userIdToDelete = null;
+    }
+    
+    // 确认删除
+    document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+        if (!userIdToDelete) return;
+        
+        fetch(`/admin/users/delete/${userIdToDelete}`, {
+            method: 'GET'
+        })
+        .then(response => response.json())
+        .then(data => {
+            closeDeleteModal();
+            if (data.success) {
+                showNotification('用户删除成功', 'success');
+                // 重新加载页面以显示更新后的列表
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            } else {
+                showNotification('删除失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            closeDeleteModal();
+            console.error('Error deleting user:', error);
+            showNotification('删除失败', 'error');
+        });
+    });
+    
+    // 切换用户状态
+    function toggleUser(id, enable) {
+        fetch(`/admin/users/toggle/${id}`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification(`用户${enable ? '启用' : '禁用'}成功`, 'success');
+                // 重新加载页面以显示更新后的列表
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            } else {
+                showNotification('操作失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error toggling user:', error);
+            showNotification('操作失败', 'error');
+        });
+    }
+    
+    // 表单提交处理
+    document.getElementById('user-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        // 获取表单数据
+        const id = document.getElementById('user-id').value;
+        const username = document.getElementById('user-username').value.trim();
+        const email = document.getElementById('user-email').value.trim();
+        const password = document.getElementById('user-password').value;
+        const is_admin = document.getElementById('user-is-admin').checked;
+        const is_active = document.getElementById('user-is-active').checked;
+        const subscription_days = document.getElementById('user-subscription-days').value;
+        const subscription_end = document.getElementById('user-subscription-end').value;
+        
+        // 基本验证
+        if (username.length < 2) {
+            showNotification('用户名至少需要2个字符', 'error');
+            return;
+        }
+        
+        if (!email.includes('@')) {
+            showNotification('请输入有效的邮箱地址', 'error');
+            return;
+        }
+        
+        // 如果是新建用户，检查密码
+        if (!id && password.length < 6) {
+            showNotification('密码至少需要6个字符', 'error');
+            return;
+        }
+        
+        // 收集表单数据
+        const data = {
+            username: username,
+            email: email,
+            is_admin: is_admin,
+            is_active: is_active
+        };
+        
+        if (id) {
+            data.subscription_end = subscription_end;
+        } else {
+            data.subscription_days = subscription_days;
+        }
+        
+        // 如果是新建用户或者填写了密码，则包含密码
+        if (!id || password) {
+            data.password = password;
+        }
+        
+        // 发送请求
+        const url = id ? `/admin/users/update/${id}` : '/admin/users/create';
+        const method = 'POST';
+        
+        fetch(url, {
+            method: method,
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(result => {
+            if (result.success) {
+                closeUserModal();
+                showNotification('用户保存成功', 'success');
+                // 重新加载页面以显示更新后的列表
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            } else {
+                showNotification('保存失败: ' + result.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error saving user:', error);
+            showNotification('保存失败', 'error');
+        });
+    });
+    
+    // 显示用户详细信息
+    function showUserDetails(userId) {
+        // 通过AJAX请求获取用户详细信息并显示在模态框中
+        fetch(`/api/user/${userId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const user = data.user;
+                // 构建用户详细信息内容
+                const content = `
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="space-y-4">
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-bold">用户ID</span>
+                                </label>
+                                <div class="p-3 bg-base-200 rounded-lg border border-base-200">
+                                    <span id="user-detail-id">${user.id}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-bold">用户名</span>
+                                </label>
+                                <div class="p-3 bg-base-200 rounded-lg border border-base-200">
+                                    <span id="user-detail-username">${user.username}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-bold">邮箱</span>
+                                </label>
+                                <div class="p-3 bg-base-200 rounded-lg border border-base-200">
+                                    <span id="user-detail-email">${user.email}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-bold">角色</span>
+                                </label>
+                                <div class="p-3 bg-base-200 rounded-lg border border-base-200">
+                                    <span id="user-detail-role">
+                                        <div class="badge badge-${user.is_admin ? 'primary' : 'secondary'}">
+                                            ${user.is_admin ? '管理员' : '普通用户'}
+                                        </div>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-4">
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-bold">账户状态</span>
+                                </label>
+                                <div class="p-3 bg-base-200 rounded-lg border border-base-200">
+                                    <span id="user-detail-status">
+                                        <div class="badge badge-${user.is_active ? 'success' : 'error'}">
+                                            ${user.is_active ? '激活' : '禁用'}
+                                        </div>
+                                    </span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-bold">注册时间</span>
+                                </label>
+                                <div class="p-3 bg-base-200 rounded-lg border border-base-200">
+                                    <span id="user-detail-created-at">${user.created_at ? new Date(user.created_at).toLocaleString('zh-CN') : '未知'}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-bold">最后登录</span>
+                                </label>
+                                <div class="p-3 bg-base-200 rounded-lg border border-base-200">
+                                    <span id="user-detail-last-login">${user.last_login ? new Date(user.last_login).toLocaleString('zh-CN') : '从未登录'}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="grid grid-cols-3 gap-4">
+                                <div class="form-control">
+                                    <label class="label">
+                                        <span class="label-text font-bold">策略数</span>
+                                    </label>
+                                    <div class="p-3 bg-base-200 rounded-lg border border-base-200 text-center">
+                                        <span id="user-detail-strategy-count" class="text-2xl font-bold text-blue-600">${user.strategy_count}</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-control">
+                                    <label class="label">
+                                        <span class="label-text font-bold">交易数</span>
+                                    </label>
+                                    <div class="p-3 bg-base-200 rounded-lg border border-base-200 text-center">
+                                        <span id="user-detail-trade-count" class="text-2xl font-bold text-green-600">${user.trade_count}</span>
+                                    </div>
+                                </div>
+                                
+                                <div class="form-control">
+                                    <label class="label">
+                                        <span class="label-text font-bold">API密钥</span>
+                                    </label>
+                                    <div class="p-3 bg-base-200 rounded-lg border border-base-200 text-center">
+                                        <span id="user-detail-api-key-count" class="text-2xl font-bold text-purple-600">${user.api_key_count}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                // 将内容插入到模态框中
+                document.getElementById('user-detail-content').innerHTML = content;
+                
+                // 显示模态框
+                document.getElementById('userDetailModal').classList.add('modal-open');
+            } else {
+                showNotification('获取用户信息失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching user details:', error);
+            showNotification('获取用户信息失败', 'error');
+        });
+    
+    // 关闭用户详细信息模态框
+    function closeUserDetailModal() {
+        document.getElementById('userDetailModal').classList.remove('modal-open');
+    }
+    
+    function showNotification(message, type) {
+        // 创建通知元素
+        const toast = document.createElement('div');
+        toast.className = `toast toast-end z-50`;
+        toast.innerHTML = `
+            <div class="alert alert-${type === 'success' ? 'success' : 'error'}">
+                <span>${message}</span>
+            </div>
+        `;
+        
+        // 添加到页面
+        document.body.appendChild(toast);
+        
+        // 3秒后移除
+        setTimeout(() => {
+            toast.remove();
+        }, 3000);
+    }
+</script>

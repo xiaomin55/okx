@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+
+{% block title %}服务器错误{% endblock %}
+
+{% block content %}
+<div class="min-h-screen flex items-center justify-center bg-base-200 py-12 px-4 sm:px-6 lg:px-8">
+  <div class="max-w-md w-full space-y-8">
+    <div class="text-center">
+      <h1 class="text-9xl font-bold text-red-600">500</h1>
+      <h2 class="mt-6 text-3xl font-extrabold text-base-content">服务器内部错误</h2>
+      <p class="mt-2 text-lg text-base-content/70">
+        抱歉，服务器遇到了意外情况，无法完成您的请求。
+      </p>
+    </div>
+    
+    <div class="mt-8 bg-base-100 py-8 px-4 shadow sm:rounded-lg sm:px-10">
+      <div class="space-y-6">
+        <div class="flex items-center justify-between">
+          <a href="{{ url_for('index') }}" class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+            返回首页
+          </a>
+        </div>
+        
+        {% if current_user.is_authenticated %}
+        <div class="flex items-center justify-between">
+          <a href="{{ url_for('dashboard') }}" class="w-full flex justify-center py-2 px-4 border border-base-300 rounded-md shadow-sm text-sm font-medium text-base-content bg-base-100 hover:bg-base-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+            返回仪表板
+          </a>
+        </div>
+        {% endif %}
+        
+        <div class="flex items-center justify-between">
+          <button onclick="history.back()" class="w-full flex justify-center py-2 px-4 border border-base-300 rounded-md shadow-sm text-sm font-medium text-base-content bg-base-100 hover:bg-base-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+            返回上一页
+          </button>
+        </div>
+      </div>
+    </div>
+    
+    <div class="text-center mt-4">
+      <p class="text-sm text-base-content/50">
+        我们的技术团队已经收到此错误通知，并将尽快解决问题。
+      </p>
+      <p class="text-xs text-gray-400 mt-2">
+        错误代码: 500_INTERNAL_SERVER_ERROR
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

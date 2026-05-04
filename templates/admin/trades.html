@@ -1,0 +1,338 @@
+{% extends "admin/base.html" %}
+
+{% block title %}交易记录管理 - 管理员后台{% endblock %}
+
+{% block scripts %}
+<script>
+    function toggleSelectAll() {
+        const selectAllCheckbox = document.getElementById('select-all');
+        const checkboxes = document.querySelectorAll('.trade-checkbox');
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = selectAllCheckbox.checked;
+        });
+        updateBatchDeleteButton();
+    }
+
+    function updateBatchDeleteButton() {
+        const checkboxes = document.querySelectorAll('.trade-checkbox:checked');
+        const batchDeleteBtn = document.getElementById('batch-delete-btn');
+        if (checkboxes.length > 0) {
+            batchDeleteBtn.classList.remove('hidden');
+        } else {
+            batchDeleteBtn.classList.add('hidden');
+        }
+    }
+
+    function deleteTrade(tradeId) {
+        if (!confirm('确定要删除这条交易记录吗？此操作无法撤销。')) {
+            return;
+        }
+
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+        fetch(`/admin/trades/delete/${tradeId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                // 使用简单的alert或者reload，因为admin模板可能没有toast组件
+                window.location.reload();
+            } else {
+                alert('删除失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('删除请求失败');
+        });
+    }
+
+    function batchDeleteTrades() {
+        const checkboxes = document.querySelectorAll('.trade-checkbox:checked');
+        const tradeIds = Array.from(checkboxes).map(cb => parseInt(cb.value));
+
+        if (tradeIds.length === 0) return;
+
+        if (!confirm(`确定要删除选中的 ${tradeIds.length} 条交易记录吗？此操作无法撤销。`)) {
+            return;
+        }
+
+        const csrfToken = document.querySelector('meta[name="csrf-token"]').getAttribute('content');
+
+        fetch('/admin/trades/batch-delete', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({ trade_ids: tradeIds })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                window.location.reload();
+            } else {
+                alert('批量删除失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('批量删除请求失败');
+        });
+    }
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex flex-col md:flex-row justify-between items-center mb-8 gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-base-content flex items-center gap-3">
+                <div class="p-3 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl shadow-lg shadow-indigo-500/30 text-white">
+                    <i class="fas fa-exchange-alt text-xl"></i>
+                </div>
+                交易记录管理
+            </h1>
+            <p class="text-base-content/50 mt-2 ml-1">查看和管理所有用户的历史交易数据</p>
+        </div>
+        <div class="flex items-center gap-3">
+            <button id="batch-delete-btn" class="btn btn-error btn-sm gap-2 shadow-lg shadow-red-500/30 hidden" onclick="batchDeleteTrades()">
+                <i class="fas fa-trash-alt"></i> 批量删除
+            </button>
+            <div class="stats shadow-sm bg-base-100 border border-gray-100">
+                <div class="stat px-4 py-2">
+                    <div class="stat-title text-xs">总计</div>
+                    <div class="stat-value text-lg text-primary">{{ total_trades }}</div>
+                </div>
+                <div class="stat px-4 py-2 border-l border-gray-100">
+                    <div class="stat-title text-xs">成功</div>
+                    <div class="stat-value text-lg text-success">{{ successful_trades }}</div>
+                </div>
+                <div class="stat px-4 py-2 border-l border-gray-100">
+                    <div class="stat-title text-xs">失败</div>
+                    <div class="stat-value text-lg text-error">{{ failed_trades }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 筛选表单 -->
+    <div class="card bg-base-100 shadow-sm border border-gray-100 mb-8 hover:shadow-md transition-shadow duration-300">
+        <div class="card-body p-6">
+            <form method="GET" class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                <div class="form-control w-full">
+                    <label class="label">
+                        <span class="label-text font-medium text-base-content">用户筛选</span>
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-user text-gray-400"></i>
+                        </div>
+                        <select name="user_id" class="select select-bordered w-full pl-10 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="">所有用户</option>
+                            {% for user in users %}
+                            <option value="{{ user.id }}" {% if current_filters.user_id == user.id %}selected{% endif %}>
+                                {{ user.username }} ({{ user.email }})
+                            </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-control w-full">
+                    <label class="label">
+                        <span class="label-text font-medium text-base-content">状态筛选</span>
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-info-circle text-gray-400"></i>
+                        </div>
+                        <select name="status" class="select select-bordered w-full pl-10 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                            <option value="">所有状态</option>
+                            <option value="pending" {% if current_filters.status == 'pending' %}selected{% endif %}>待处理</option>
+                            <option value="completed" {% if current_filters.status == 'completed' %}selected{% endif %}>已完成</option>
+                            <option value="failed" {% if current_filters.status == 'failed' %}selected{% endif %}>失败</option>
+                            <option value="cancelled" {% if current_filters.status == 'cancelled' %}selected{% endif %}>已取消</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <div class="form-control w-full">
+                    <label class="label">
+                        <span class="label-text font-medium text-base-content">交易对</span>
+                    </label>
+                    <div class="relative">
+                        <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <i class="fas fa-coins text-gray-400"></i>
+                        </div>
+                        <input type="text" name="symbol" value="{{ current_filters.symbol }}" 
+                               placeholder="输入交易对..." 
+                               class="input input-bordered w-full pl-10 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500">
+                    </div>
+                </div>
+                
+                <div class="flex items-end">
+                    <button type="submit" class="btn btn-primary w-full gap-2 shadow-lg shadow-indigo-500/30 hover:-translate-y-0.5 transition-all">
+                        <i class="fas fa-filter"></i> 筛选
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 交易记录表格 -->
+    <div class="card bg-base-100 shadow-sm border border-gray-100 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="table table-zebra w-full">
+                <thead class="bg-base-200/50">
+                    <tr>
+                        <th class="w-10">
+                            <label>
+                                <input type="checkbox" id="select-all" onclick="toggleSelectAll()" class="checkbox checkbox-sm checkbox-primary">
+                            </label>
+                        </th>
+                        <th>ID</th>
+                        <th>用户</th>
+                        <th>交易对</th>
+                        <th>方向</th>
+                        <th>数量</th>
+                        <th>价格</th>
+                        <th>状态</th>
+                        <th>创建时间</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for trade in trades.items %}
+                    <tr class="hover group">
+                        <th>
+                            <label>
+                                <input type="checkbox" class="trade-checkbox checkbox checkbox-sm checkbox-primary" value="{{ trade.id }}" onclick="updateBatchDeleteButton()">
+                            </label>
+                        </th>
+                        <td class="font-mono text-xs text-base-content/50">#{{ trade.id }}</td>
+                        <td>
+                            <div class="flex items-center space-x-3">
+                                <div class="avatar placeholder">
+                                    <div class="bg-indigo-100 text-indigo-600 rounded-full w-8 h-8 shadow-sm group-hover:ring-2 ring-indigo-200 transition-all">
+                                        <span class="text-xs font-bold">U</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="font-bold text-base-content">
+                                        {% for user in users %}
+                                            {% if user.id == trade.user_id %}
+                                                {{ user.username }}
+                                            {% endif %}
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="font-bold text-base-content">{{ trade.symbol }}</td>
+                        <td>
+                            {% if trade.side == 'buy' %}
+                                <div class="badge badge-success badge-outline gap-1 bg-green-500/10">
+                                    <i class="fas fa-arrow-up"></i> 买入
+                                </div>
+                            {% else %}
+                                <div class="badge badge-error badge-outline gap-1 bg-red-500/10">
+                                    <i class="fas fa-arrow-down"></i> 卖出
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td class="font-mono">{{ "%.6f"|format(trade.quantity) }}</td>
+                        <td class="font-mono">
+                            {% if trade.price %}
+                                {{ "%.2f"|format(trade.price) }} USDT
+                            {% else %}
+                                -
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if trade.status == 'completed' or trade.status == 'filled' %}
+                                <div class="badge badge-success gap-1 shadow-sm">
+                                    <i class="fas fa-check"></i> 已完成
+                                </div>
+                            {% elif trade.status == 'partially_filled' %}
+                                <div class="badge badge-warning gap-1 shadow-sm text-white">
+                                    <i class="fas fa-adjust"></i> 部分成交
+                                </div>
+                            {% elif trade.status == 'pending' or trade.status == 'open' or trade.status == 'new' %}
+                                <div class="badge badge-info gap-1 shadow-sm text-white">
+                                    <i class="fas fa-clock"></i> 待处理
+                                </div>
+                            {% elif trade.status == 'failed' %}
+                                <div class="badge badge-error gap-1 shadow-sm text-white">
+                                    <i class="fas fa-times"></i> 失败
+                                </div>
+                            {% elif trade.status == 'cancelled' or trade.status == 'canceled' %}
+                                <div class="badge badge-ghost gap-1 shadow-sm">
+                                    <i class="fas fa-ban"></i> 已取消
+                                </div>
+                            {% else %}
+                                <div class="badge badge-ghost">{{ trade.status }}</div>
+                            {% endif %}
+                        </td>
+                        <td class="text-sm text-base-content/50">
+                            {{ trade.created_at.strftime('%Y-%m-%d %H:%M') }}
+                        </td>
+                        <td>
+                            <button onclick="deleteTrade('{{ trade.id }}')" class="btn btn-ghost btn-xs text-error hover:bg-red-500/10 tooltip tooltip-left" data-tip="删除记录">
+                                <i class="fas fa-trash-alt"></i>
+                            </button>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="10" class="text-center py-12 text-base-content/50">
+                            <div class="flex flex-col items-center justify-center opacity-50">
+                                <i class="fas fa-inbox text-5xl mb-4 text-gray-300"></i>
+                                <p class="text-lg font-medium">暂无交易记录</p>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- 分页 -->
+        {% if trades.pages > 1 %}
+        <div class="px-6 py-4 border-t border-gray-100 flex justify-between items-center bg-base-200/30">
+            <div class="text-sm text-base-content/50">
+                显示第 <span class="font-bold text-base-content">{{ trades.page }}</span> / {{ trades.pages }} 页，共 {{ trades.total }} 条记录
+            </div>
+            <div class="join">
+                {% if trades.has_prev %}
+                <a href="{{ url_for('admin_trades', page=trades.prev_num, user_id=current_filters.user_id, status=current_filters.status, symbol=current_filters.symbol) }}"
+                   class="join-item btn btn-sm btn-outline">
+                    <i class="fas fa-chevron-left mr-1"></i> 上一页
+                </a>
+                {% else %}
+                <button class="join-item btn btn-sm btn-outline btn-disabled">
+                    <i class="fas fa-chevron-left mr-1"></i> 上一页
+                </button>
+                {% endif %}
+                
+                {% if trades.has_next %}
+                <a href="{{ url_for('admin_trades', page=trades.next_num, user_id=current_filters.user_id, status=current_filters.status, symbol=current_filters.symbol) }}"
+                   class="join-item btn btn-sm btn-outline">
+                    下一页 <i class="fas fa-chevron-right ml-1"></i>
+                </a>
+                {% else %}
+                <button class="join-item btn btn-sm btn-outline btn-disabled">
+                    下一页 <i class="fas fa-chevron-right ml-1"></i>
+                </button>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

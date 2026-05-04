@@ -1,0 +1,155 @@
+{% extends "admin/base.html" %}
+
+{% block title %}AI日志查看{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 animate-fade-in-down">
+        <div class="flex items-center gap-3">
+            <div class="p-3 bg-gradient-to-br from-blue-500 to-cyan-600 rounded-xl shadow-lg shadow-blue-500/20 text-white">
+                <i class="fas fa-list-alt text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-base-content">AI日志查看</h1>
+                <p class="text-base-content/50 text-sm mt-1">查看AI分析历史记录</p>
+            </div>
+        </div>
+        <div class="flex gap-2">
+            <a href="{{ url_for('admin_ai_settings') }}" class="btn btn-ghost btn-sm">
+                <i class="fas fa-arrow-left mr-2"></i>返回设置
+            </a>
+            <div class="badge badge-primary badge-lg gap-2 shadow-sm">
+                <i class="fas fa-shield-alt"></i>
+                管理员专用
+            </div>
+        </div>
+    </div>
+
+    <!-- Logs Table -->
+    <div class="card bg-base-100 shadow-xl border border-base-200 animate-fade-in-up">
+        <div class="card-body p-0">
+            <div class="overflow-x-auto">
+                <table class="table table-zebra w-full">
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>策略名称</th>
+                            <th>状态</th>
+                            <th>时间</th>
+                            <th>结果摘要</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% if pagination.items %}
+                            {% for log in pagination.items %}
+                            <tr>
+                                <td>{{ log.id }}</td>
+                                <td>
+                                    {% if log.strategy %}
+                                        <span class="badge badge-ghost badge-sm">{{ log.strategy.name }}</span>
+                                    {% else %}
+                                        <span class="text-base-content/50">{{ log.strategy_id }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if log.success %}
+                                        <span class="badge badge-success badge-sm">成功</span>
+                                    {% else %}
+                                        <span class="badge badge-error badge-sm">失败</span>
+                                    {% endif %}
+                                </td>
+                                <td>{{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                                <td class="max-w-xs truncate">
+                                    {% if log.success %}
+                                        {{ log.result | truncate(50) }}
+                                    {% else %}
+                                        <span class="text-error">{{ log.error_message or '执行失败' }}</span>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <button class="btn btn-xs btn-ghost" onclick="showLogDetail('{{ log.id }}')">
+                                        <i class="fas fa-eye"></i> 详情
+                                    </button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center py-8 text-base-content/50">
+                                    暂无日志数据
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- Pagination -->
+            {% if pagination.pages > 1 %}
+            <div class="p-4 border-t border-base-200 flex justify-center">
+                <div class="btn-group">
+                    {% if pagination.has_prev %}
+                        <a href="{{ url_for('admin_ai_logs', page=pagination.prev_num) }}" class="btn btn-sm">«</a>
+                    {% else %}
+                        <button class="btn btn-sm btn-disabled">«</button>
+                    {% endif %}
+                    
+                    <button class="btn btn-sm no-animation">第 {{ pagination.page }} 页 / 共 {{ pagination.pages }} 页</button>
+                    
+                    {% if pagination.has_next %}
+                        <a href="{{ url_for('admin_ai_logs', page=pagination.next_num) }}" class="btn btn-sm">»</a>
+                    {% else %}
+                        <button class="btn btn-sm btn-disabled">»</button>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Log Detail Modal -->
+<div id="log-detail-modal" class="modal">
+    <div class="modal-box w-11/12 max-w-5xl">
+        <h3 class="font-bold text-lg mb-4">日志详情</h3>
+        <div class="overflow-y-auto max-h-[60vh]">
+            <pre id="log-detail-content" class="bg-base-200 p-4 rounded-lg text-sm font-mono whitespace-pre-wrap"></pre>
+        </div>
+        <div class="modal-action">
+            <button class="btn" onclick="closeModal()">关闭</button>
+        </div>
+    </div>
+</div>
+
+<script>
+function showLogDetail(logId) {
+    const content = document.getElementById('log-content-' + logId).textContent;
+    document.getElementById('log-detail-content').textContent = content;
+    document.getElementById('log-detail-modal').classList.add('modal-open');
+}
+
+function closeModal() {
+    document.getElementById('log-detail-modal').classList.remove('modal-open');
+}
+</script>
+
+<!-- Hidden content storage -->
+{% for log in pagination.items %}
+<div id="log-content-{{ log.id }}" class="hidden">
+时间: {{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+状态: {{ '成功' if log.success else '失败' }}
+策略ID: {{ log.strategy_id }}
+{% if log.success %}
+类型: {{ log.error_message or 'AI 分析' }}
+{% else %}
+错误信息: {{ log.error_message or '无' }}
+{% endif %}
+
+分析结果:
+{{ log.result }}
+</div>
+{% endfor %}
+
+{% endblock %}

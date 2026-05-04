@@ -1,0 +1,416 @@
+{% extends "base.html" %}
+
+{% block title %}个人中心 - OKX自动交易系统{% endblock %}
+
+{% block content %}
+<div class="min-h-screen bg-gradient-to-br from-slate-50 to-blue-50 py-8">
+    <div class="container mx-auto px-4 max-w-6xl">
+        <!-- 顶部个人信息卡片 -->
+        <div class="card bg-base-100 shadow-2xl rounded-2xl mb-8 overflow-hidden border border-gray-100">
+            <div class="h-40 bg-gradient-to-r from-blue-600 to-purple-600"></div>
+            <div class="card-body -mt-20 pt-0 relative z-10">
+                <div class="flex flex-col md:flex-row items-center md:items-end gap-6">
+                    <!-- 头像部分 -->
+                    <div class="relative group">
+                        <div class="avatar placeholder">
+                            <div class="w-32 h-32 rounded-full ring-4 ring-white ring-offset-4 ring-offset-blue-50 shadow-xl transition-all duration-300 hover:scale-105">
+                                <img id="avatar-preview" src="{{ current_user.avatar if current_user.avatar else url_for('static', filename='img/default_avatar.png') }}" 
+                                     class="w-full h-full object-cover" />
+                            </div>
+                        </div>
+                        <label for="avatar-input" class="absolute bottom-2 right-2 btn btn-circle btn-primary btn-sm shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-110">
+                            <i class="fas fa-camera text-white"></i>
+                        </label>
+                        <form id="avatar-form" class="hidden" enctype="multipart/form-data">
+                            <input type="file" id="avatar-input" name="avatar" accept="image/*" onchange="uploadAvatar()" />
+                        </form>
+                    </div>
+                    
+                    <!-- 用户信息 -->
+                    <div class="flex-1 text-center md:text-left mb-4">
+                        <h1 class="text-4xl font-bold text-base-content flex items-center justify-center md:justify-start gap-3 mb-2">
+                            {{ current_user.username }}
+                            {% if current_user.is_admin %}
+                                <span class="badge badge-warning gap-1 px-3 py-2 text-sm">
+                                    <i class="fas fa-shield-alt"></i> 管理员
+                                </span>
+                            {% endif %}
+                            
+                            {% if current_user.subscription_end and current_user.subscription_end > current_time %}
+                                <span class="badge badge-primary gap-1 px-3 py-2 text-sm">
+                                    <i class="fas fa-crown text-yellow-300"></i> 订阅会员
+                                </span>
+                            {% elif not current_user.is_admin %}
+                                <span class="badge badge-ghost border border-base-300">普通用户</span>
+                            {% endif %}
+                        </h1>
+                        <p class="text-base-content/70 text-lg flex items-center justify-center md:justify-start gap-2 mb-1">
+                            <i class="fas fa-envelope text-blue-500"></i> {{ current_user.email }}
+                        </p>
+                        <p class="text-sm text-base-content/50 flex items-center justify-center md:justify-start gap-1">
+                            <i class="fas fa-clock text-gray-400"></i> 注册时间: {{ current_user.created_at.strftime('%Y-%m-%d') }}
+                            <span class="mx-2 text-gray-300">|</span>
+                            <i class="fas fa-history text-gray-400"></i> 上次登录: {{ current_user.last_login.strftime('%Y-%m-%d %H:%M') if current_user.last_login else '从未' }}
+                        </p>
+                    </div>
+
+                    <!-- 统计数据 -->
+                    <div class="stats shadow-lg bg-base-100/80 backdrop-blur-sm border border-base-200 rounded-xl hidden md:inline-grid">
+                        <div class="stat place-items-center px-6 py-4">
+                            <div class="stat-title text-base-content/70 text-sm font-medium">策略总数</div>
+                            <div class="stat-value text-blue-600 text-3xl font-bold">{{ strategies_count }}</div>
+                            <div class="stat-desc text-gray-400 text-xs">活跃策略</div>
+                        </div>
+                        <div class="stat place-items-center px-6 py-4">
+                            <div class="stat-title text-base-content/70 text-sm font-medium">API密钥</div>
+                            <div class="stat-value text-purple-600 text-3xl font-bold">{{ api_keys_count }}</div>
+                            <div class="stat-desc text-gray-400 text-xs">已配置密钥</div>
+                        </div>
+                        <div class="stat place-items-center px-6 py-4">
+                            <div class="stat-title text-base-content/70 text-sm font-medium">交易记录</div>
+                            <div class="stat-value text-green-600 text-3xl font-bold">{{ trades_count }}</div>
+                            <div class="stat-desc text-gray-400 text-xs">总交易数</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-8">
+            <!-- 左侧栏：订阅状态和快捷入口 -->
+            <div class="lg:col-span-1 space-y-6">
+                <!-- 移动端统计数据 -->
+                <div class="stats shadow-lg w-full bg-base-100 border border-base-200 md:hidden">
+                    <div class="stat place-items-center px-4 py-3">
+                        <div class="stat-title text-base-content/70 text-xs">策略</div>
+                        <div class="stat-value text-blue-600 text-xl">{{ strategies_count }}</div>
+                    </div>
+                    <div class="stat place-items-center px-4 py-3">
+                        <div class="stat-title text-base-content/70 text-xs">API</div>
+                        <div class="stat-value text-purple-600 text-xl">{{ api_keys_count }}</div>
+                    </div>
+                    <div class="stat place-items-center px-4 py-3">
+                        <div class="stat-title text-base-content/70 text-xs">交易</div>
+                        <div class="stat-value text-green-600 text-xl">{{ trades_count }}</div>
+                    </div>
+                </div>
+
+                <!-- 订阅卡片 -->
+                <div class="card bg-base-100 shadow-xl border border-gray-100 rounded-xl">
+                    <div class="card-body p-6">
+                        <h2 class="card-title text-lg font-semibold text-base-content flex justify-between items-center mb-4">
+                            <span class="flex items-center gap-2">
+                                <i class="fas fa-crown text-yellow-500"></i>
+                                <span>订阅服务</span>
+                            </span>
+                            {% if current_user.subscription_end and current_user.subscription_end > current_time %}
+                                <span class="badge badge-success px-3 py-1 text-sm">生效中</span>
+                            {% else %}
+                                <span class="badge badge-error px-3 py-1 text-sm">已过期</span>
+                            {% endif %}
+                        </h2>
+                        
+                        <div class="py-4">
+                            {% if current_user.subscription_end %}
+                                {% set is_active = current_user.subscription_end > current_time %}
+                                {% set days_left = (current_user.subscription_end - current_time).days %}
+                                
+                                <div class="text-center mb-6">
+                                    <div class="text-5xl font-bold {{ 'text-green-600' if is_active else 'text-red-600' }} mb-2">
+                                        {{ days_left if days_left > 0 else 0 }}
+                                    </div>
+                                    <div class="text-sm text-base-content/50 font-medium">剩余天数</div>
+                                </div>
+                                
+                                <div class="space-y-3">
+                                    <div class="flex justify-between items-center text-sm text-base-content/70">
+                                        <span>到期时间</span>
+                                        <span class="font-mono font-semibold">{{ current_user.subscription_end.strftime('%Y-%m-%d') }}</span>
+                                    </div>
+                                    <progress class="progress {{ 'progress-success' if is_active else 'progress-error' }} w-full h-2" 
+                                              value="{{ days_left if days_left > 0 else 0 }}" max="365"></progress>
+                                    
+                                    {% if not is_active %}
+                                        <div class="alert alert-warning mt-4 text-sm py-3 rounded-lg">
+                                            <i class="fas fa-exclamation-triangle"></i>
+                                            <span>请联系管理员续费</span>
+                                        </div>
+                                    {% endif %}
+                                </div>
+                            {% else %}
+                                <div class="text-center py-8 text-gray-400">
+                                    <i class="fas fa-ban text-4xl mb-3"></i>
+                                    <p class="text-lg font-medium">暂无订阅</p>
+                                    <p class="text-sm mt-1">享受完整交易功能</p>
+                                </div>
+                                <div class="alert alert-info text-sm py-3 rounded-lg">
+                                    <i class="fas fa-info-circle"></i>
+                                    <span>请联系管理员开通服务</span>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 快捷入口 -->
+                <div class="card bg-base-100 shadow-xl border border-gray-100 rounded-xl">
+                    <div class="card-body p-5">
+                        <h3 class="font-bold mb-4 text-base-content uppercase tracking-wider text-sm">
+                            <i class="fas fa-bolt text-blue-500 mr-2"></i>快捷操作
+                        </h3>
+                        <ul class="menu bg-base-200 rounded-xl p-2 space-y-1">
+                            <li>
+                                <a href="{{ url_for('api_keys') }}" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-blue-500/10 hover:text-blue-600 transition-colors duration-200">
+                                    <i class="fas fa-key w-5 text-blue-500"></i>
+                                    <span class="font-medium">管理 API 密钥</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ url_for('strategies') }}" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-green-500/10 hover:text-green-600 transition-colors duration-200">
+                                    <i class="fas fa-chess-knight w-5 text-green-500"></i>
+                                    <span class="font-medium">我的策略</span>
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ url_for('trades') }}" class="flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-purple-500/10 hover:text-purple-600 transition-colors duration-200">
+                                    <i class="fas fa-list-ul w-5 text-purple-500"></i>
+                                    <span class="font-medium">交易记录</span>
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧栏：安全设置 -->
+            <div class="lg:col-span-3">
+                <div class="card bg-base-100 shadow-xl border border-gray-100 rounded-xl">
+                    <div class="card-body p-6">
+                        <h2 class="card-title text-2xl font-bold text-base-content mb-6 border-b pb-3">
+                            <i class="fas fa-shield-alt text-blue-500 mr-3"></i>安全设置
+                        </h2>
+                        
+                        <form id="password-form" onsubmit="updatePassword(event)" class="max-w-2xl">
+                            <div class="form-control mb-5">
+                                <label class="label">
+                                    <span class="label-text font-semibold text-base-content">当前密码</span>
+                                </label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                                        <i class="fas fa-lock"></i>
+                                    </span>
+                                    <input type="password" name="current_password" 
+                                           class="input input-bordered w-full pl-10 py-3 border-base-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-colors duration-200" 
+                                           placeholder="请输入当前密码" required />
+                                </div>
+                            </div>
+                            
+                            <div class="divider text-gray-400 my-6">
+                                <i class="fas fa-edit mr-2"></i>修改密码
+                            </div>
+                            
+                            <div class="form-control mb-5">
+                                <label class="label">
+                                    <span class="label-text font-semibold text-base-content">新密码</span>
+                                </label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                                        <i class="fas fa-key"></i>
+                                    </span>
+                                    <input type="password" name="new_password" 
+                                           class="input input-bordered w-full pl-10 py-3 border-base-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-colors duration-200" 
+                                           placeholder="至少6位字符" required minlength="6" />
+                                </div>
+                            </div>
+                            
+                            <div class="form-control mb-6">
+                                <label class="label">
+                                    <span class="label-text font-semibold text-base-content">确认新密码</span>
+                                </label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-gray-400">
+                                        <i class="fas fa-check-double"></i>
+                                    </span>
+                                    <input type="password" name="confirm_password" 
+                                           class="input input-bordered w-full pl-10 py-3 border-base-300 focus:border-blue-500 focus:ring-2 focus:ring-blue-200 transition-colors duration-200" 
+                                           placeholder="再次输入新密码" required minlength="6" />
+                                </div>
+                            </div>
+                            
+                            <div class="flex justify-end">
+                                <button type="submit" class="btn btn-primary px-8 py-3 rounded-lg font-semibold hover:shadow-lg transition-all duration-300">
+                                    <i class="fas fa-save mr-2"></i>更新密码
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                
+                <!-- 系统信息卡片 -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
+                    <div class="card bg-base-100 shadow-xl border border-gray-100 rounded-xl">
+                        <div class="card-body p-5">
+                            <h3 class="card-title text-lg font-semibold text-base-content mb-4">
+                                <i class="fas fa-info-circle text-blue-500 mr-2"></i>系统信息
+                            </h3>
+                            <div class="space-y-3 text-sm">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-base-content/70">当前时间</span>
+                                    <span class="font-mono text-base-content font-medium">{{ current_time.strftime('%Y-%m-%d %H:%M:%S') }}</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-base-content/70">用户状态</span>
+                                    <span class="badge {{ 'badge-success' if current_user.is_active else 'badge-error' }} px-2 py-1">
+                                        {{ '活跃' if current_user.is_active else '禁用' }}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="card bg-base-100 shadow-xl border border-gray-100 rounded-xl">
+                        <div class="card-body p-5">
+                            <h3 class="card-title text-lg font-semibold text-base-content mb-4">
+                                <i class="fas fa-chart-line text-green-500 mr-2"></i>交易统计
+                            </h3>
+                            <div class="space-y-3 text-sm">
+                                <div class="flex justify-between items-center">
+                                    <span class="text-base-content/70">总策略数</span>
+                                    <span class="font-semibold text-blue-600">{{ strategies_count }}</span>
+                                </div>
+                                <div class="flex justify-between items-center">
+                                    <span class="text-base-content/70">API密钥数</span>
+                                    <span class="font-semibold text-purple-600">{{ api_keys_count }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+.progress {
+    border-radius: 9999px;
+    overflow: hidden;
+}
+
+.progress::-webkit-progress-bar {
+    background-color: #e5e7eb;
+    border-radius: 9999px;
+}
+
+.progress::-webkit-progress-value {
+    border-radius: 9999px;
+    transition: width 0.3s ease;
+}
+
+.card {
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+}
+
+.btn {
+    transition: all 0.2s ease;
+}
+
+.btn:hover {
+    transform: translateY(-1px);
+}
+
+.input:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+</style>
+
+<script>
+async function uploadAvatar() {
+    const fileInput = document.getElementById('avatar-input');
+    const file = fileInput.files[0];
+    
+    if (!file) return;
+    
+    const formData = new FormData();
+    formData.append('avatar', file);
+    
+    try {
+        const response = await fetch('/profile/update-avatar', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            // 更新头像预览
+            const avatarPreview = document.getElementById('avatar-preview');
+            avatarPreview.src = result.avatar_url + '?t=' + new Date().getTime();
+            
+            // 显示成功消息
+            showToast('头像更新成功', 'success');
+        } else {
+            showToast(result.message || '头像更新失败', 'error');
+        }
+    } catch (error){
+        showToast('上传失败，请重试', 'error');
+    }
+}
+
+async function updatePassword(event) {
+    event.preventDefault();
+    
+    const formData = new FormData(event.target);
+    const data = Object.fromEntries(formData.entries());
+    
+    if (data.new_password !== data.confirm_password) {
+        showToast('两次输入的密码不一致', 'error');
+        return;
+    }
+    
+    try {
+        const response = await fetch('/profile/update-password', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            showToast('密码更新成功', 'success');
+            event.target.reset();
+        } else {
+            showToast(result.message || '密码更新失败', 'error');
+        }
+    } catch (error) {
+        showToast('网络错误，请重试', 'error');
+    }
+}
+
+function showToast(message, type = 'info') {
+    // 简单的toast实现
+    const toast = document.createElement('div');
+    toast.className = `fixed top-4 right-4 px-6 py-3 rounded-lg shadow-lg text-white font-medium z-50 transform transition-all duration-300 ${
+        type === 'success' ? 'bg-green-500' :
+        type === 'error' ? 'bg-red-500' :
+        'bg-blue-500'
+    }`;
+    toast.textContent = message;
+    
+    document.body.appendChild(toast);
+    
+    setTimeout(() => {
+        toast.remove();
+    }, 3000);
+}
+</script>
+{% endblock %}

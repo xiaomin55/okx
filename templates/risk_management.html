@@ -1,0 +1,594 @@
+{% extends "base.html" %}
+
+{% block title %}风险管理{% endblock %}
+
+{% block content %}
+<!-- CSRF Token -->
+<input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
+<div class="min-h-screen bg-base-200 py-8">
+    <div class="container mx-auto px-4">
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-base-content">风险管理设置</h1>
+                <p class="text-base-content/70 mt-2">配置和监控您的交易风险</p>
+            </div>
+            <button class="btn btn-primary hover:shadow-lg transition-all duration-300" onclick="showRiskModal()">
+                <i class="fas fa-plus mr-2"></i>添加风控规则
+            </button>
+        </div>
+        
+        <!-- 风险概览 -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="card bg-gradient-to-r from-blue-500 to-blue-700 text-white shadow-xl rounded-2xl transform transition-transform hover:scale-105">
+                <div class="card-body">
+                    <h2 class="card-title text-lg">总体风险敞口</h2>
+                    <p class="text-3xl font-bold">{{ "%.2f"|format(risk_summary.exposure) }} USDT</p>
+                    <p class="text-blue-100">占总资产 {{ "%.2f"|format(risk_summary.exposure_ratio * 100) }}%</p>
+                </div>
+            </div>
+            
+            <div class="card bg-gradient-to-r from-green-500 to-green-700 text-white shadow-xl rounded-2xl transform transition-transform hover:scale-105">
+                <div class="card-body">
+                    <h2 class="card-title text-lg">日最大亏损</h2>
+                    <p class="text-3xl font-bold">{{ "%.2f"|format(risk_summary.daily_loss_limit) }} USDT</p>
+                    <p class="text-green-100">已使用 {{ "%.2f"|format(risk_summary.daily_loss_used) }} USDT</p>
+                </div>
+            </div>
+            
+            <div class="card bg-gradient-to-r from-purple-500 to-purple-700 text-white shadow-xl rounded-2xl transform transition-transform hover:scale-105">
+                <div class="card-body">
+                    <h2 class="card-title text-lg">持仓风险</h2>
+                    <p class="text-3xl font-bold">{{ risk_summary.positions_at_risk }} 个</p>
+                    <p class="text-purple-100">需要关注的高风险持仓</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 风控规则列表 -->
+        <div class="card bg-base-100 shadow-xl rounded-2xl overflow-hidden">
+            <div class="card-body p-0">
+                <div class="px-6 py-4 border-b border-base-200">
+                    <h2 class="card-title text-base-content">风控规则</h2>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="table table-zebra w-full">
+                        <thead class="bg-gray-100">
+                            <tr>
+                                <th class="text-base-content">对应策略</th>
+                                <th class="text-base-content">类型</th>
+                                <th class="text-base-content">条件</th>
+                                <th class="text-base-content">动作</th>
+                                <th class="text-base-content">状态</th>
+                                <th class="text-base-content">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for rule in rules %}
+                            <tr class="hover:bg-base-200">
+                                <td class="text-base-content font-medium">
+                                    <div class="flex items-center gap-2">
+                                        <i class="fas fa-robot text-info"></i>
+                                        <span>{{ rule.strategy.name if rule.strategy else '未知策略' }}</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="badge badge-primary badge-md">
+                                        策略风控
+                                    </span>
+                                </td>
+                                <td class="text-base-content/70">
+                                    <div class="text-sm">
+                                        <div class="font-semibold mb-1">阶段一：止损阶段</div>
+                                        <div>• 止损：{{ rule.stop_loss_pct }}%</div>
+                                        <div>• 目标：{{ rule.profit_target_pct }}%</div>
+                                        <div class="mt-1 font-semibold">阶段二：追踪止损</div>
+                                        <div>• 回撤保留：{{ (rule.trail_from_high * 100)|int }}%</div>
+                                        {% if rule.use_atr_based_levels %}
+                                        <div class="mt-1 text-info">• ATR 动态：启用 ({{ rule.atr_multiplier }}x/{{ rule.atr_tp_multiplier }}x)</div>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                                <td class="text-base-content/70">最大仓位: {{ rule.max_position_size }}, 每日最大亏损: {{ rule.max_daily_loss }}</td>
+                                <td>
+                                    <div class="badge badge-{{ 'success' if rule.is_active else 'error' }} badge-md">
+                                        {{ '启用' if rule.is_active else '禁用' }}
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="flex space-x-2">
+                                        <button class="btn btn-xs btn-outline rounded-lg js-edit-rule" data-id="{{ rule.id }}">
+                                            编辑
+                                        </button>
+                                        <button class="btn btn-xs btn-outline rounded-lg js-toggle-rule" data-id="{{ rule.id }}" data-active="{{ 'false' if rule.is_active else 'true' }}">
+                                            {{ '禁用' if rule.is_active else '启用' }}
+                                        </button>
+                                        <button class="btn btn-xs btn-error rounded-lg js-delete-rule" data-id="{{ rule.id }}">
+                                            删除
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 风险警告 -->
+        <div class="card bg-base-100 shadow-xl rounded-2xl mt-8 overflow-hidden">
+            <div class="card-body p-0">
+                <div class="px-6 py-4 border-b border-base-200">
+                    <h2 class="card-title text-base-content">风险警告</h2>
+                </div>
+                <div class="p-6">
+                    {% if alerts %}
+                    <div class="space-y-4">
+                        {% for alert in alerts %}
+                        <div class="alert alert-warning shadow-lg rounded-lg">
+                            <div>
+                                <i class="fas fa-exclamation-triangle text-xl"></i>
+                                <div>
+                                    <h3 class="font-bold text-base-content">{{ alert.title }}</h3>
+                                    <div class="text-sm text-base-content/70">{{ alert.description }}</div>
+                                </div>
+                            </div>
+                            <div class="flex-none">
+                                <button class="btn btn-sm btn-ghost js-dismiss-alert" data-id="{{ alert.id }}">忽略</button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% else %}
+                    <div class="text-center py-8 text-base-content/50">
+                        <i class="fas fa-check-circle text-5xl mb-4 text-green-500"></i>
+                        <p class="text-base-content/70">当前无风险警告</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 风控规则模态框 -->
+<div id="risk-modal" class="modal">
+    <div class="modal-box max-w-xl rounded-lg">
+        <h3 class="font-bold text-base mb-2 text-base-content" id="modal-title">添加风控规则</h3>
+        <form id="risk-form">
+            <input type="hidden" id="rule-id">
+            
+            <!-- 阶段一：止损阶段 -->
+            <div class="card bg-base-200 mb-2">
+                <div class="card-body p-2">
+                    <h4 class="font-bold text-sm text-base-content mb-2">
+                        <i class="fas fa-stop-circle text-error mr-1"></i>阶段一：止损阶段
+                    </h4>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div class="form-control">
+                            <label class="label p-1">
+                                <span class="label-text text-base-content text-xs">止损百分比 (%)</span>
+                            </label>
+                            <input type="number" id="stop-loss-pct" class="input input-bordered input-xs rounded focus:ring-2 focus:ring-blue-500" step="0.1" min="0" max="100" placeholder="2.0" required>
+                            <label class="label p-1 pt-0">
+                                <span class="label-text-alt text-base-content/50 text-xs">基于入场价计算</span>
+                            </label>
+                        </div>
+                        
+                        <div class="form-control">
+                            <label class="label p-1">
+                                <span class="label-text text-base-content text-xs">盈利目标 (%)</span>
+                            </label>
+                            <input type="number" id="profit-target-pct" class="input input-bordered input-xs rounded focus:ring-2 focus:ring-blue-500" step="0.1" min="0" max="100" placeholder="5.0" required>
+                            <label class="label p-1 pt-0">
+                                <span class="label-text-alt text-base-content/50 text-xs">触发后进入阶段二</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 阶段二：追踪止损 -->
+            <div class="card bg-base-200 mb-2">
+                <div class="card-body p-2">
+                    <h4 class="font-bold text-sm text-base-content mb-2">
+                        <i class="fas fa-chart-line text-success mr-1"></i>阶段二：追踪止损
+                    </h4>
+                    
+                    <div class="form-control">
+                        <label class="label p-1">
+                            <span class="label-text text-base-content text-xs">回撤保留比例 (%)</span>
+                        </label>
+                        <input type="number" id="trail-from-high" class="input input-bordered input-xs rounded focus:ring-2 focus:ring-green-500" step="1" min="0" max="100" placeholder="75" required>
+                        <label class="label p-1 pt-0">
+                            <span class="label-text-alt text-base-content/50 text-xs">触发目标价后激活，保留 75% 利润</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 全局设置 -->
+            <div class="card bg-base-200 mb-2">
+                <div class="card-body p-2">
+                    <h4 class="font-bold text-sm text-base-content mb-2">全局设置</h4>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <div class="form-control">
+                            <label class="label p-1">
+                                <span class="label-text text-base-content text-xs">最大仓位 (USDT)</span>
+                            </label>
+                            <input type="number" id="max-position-size" class="input input-bordered input-xs rounded" step="0.01" min="0" placeholder="1000">
+                        </div>
+                        
+                        <div class="form-control">
+                            <label class="label p-1">
+                                <span class="label-text text-base-content text-xs">每日最大亏损 (USDT)</span>
+                            </label>
+                            <input type="number" id="max-daily-loss" class="input input-bordered input-xs rounded" step="0.01" min="0" placeholder="500">
+                        </div>
+                    </div>
+                    
+                    <div class="form-control mt-1">
+                        <label class="label cursor-pointer p-1">
+                            <span class="label-text text-base-content text-xs">启用规则</span>
+                            <input type="checkbox" id="rule-active" class="checkbox checkbox-primary checkbox-xs" checked>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-action pt-0">
+                <button type="button" class="btn btn-xs rounded" onclick="closeRiskModal()">取消</button>
+                <button type="submit" class="btn btn-xs btn-primary rounded">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+        document.querySelectorAll('.js-edit-rule').forEach(btn => {
+            btn.addEventListener('click', function() {
+                editRule(this.dataset.id);
+            });
+        });
+        
+        document.querySelectorAll('.js-toggle-rule').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const id = this.dataset.id;
+                const active = this.dataset.active === 'true';
+                toggleRule(id, active);
+            });
+        });
+        
+        document.querySelectorAll('.js-delete-rule').forEach(btn => {
+            btn.addEventListener('click', function() {
+                deleteRule(this.dataset.id);
+            });
+        });
+
+        document.querySelectorAll('.js-dismiss-alert').forEach(btn => {
+            btn.addEventListener('click', function() {
+                dismissAlert(this.dataset.id);
+            });
+        });
+        
+
+    });
+
+    // 显示Toast消息
+    function showToast(message, type = 'info') {
+        // 移除已存在的toast
+        const existingToast = document.querySelector('.fixed.top-4.right-4.z-50');
+        if (existingToast) {
+            existingToast.remove();
+        }
+        
+        // 创建新的toast
+        const toast = document.createElement('div');
+        toast.className = `alert alert-${type} shadow-lg fixed top-4 right-4 z-50 max-w-md`;
+        toast.innerHTML = `<div><span>${message}</span></div>`;
+        document.body.appendChild(toast);
+        
+        // 3秒后自动移除
+        setTimeout(() => {
+            toast.remove();
+        }, 3000);
+    }
+    
+    // 显示风控规则模态框
+    function showRiskModal(rule = null) {
+        document.getElementById('modal-title').textContent = rule ? '编辑风控规则' : '添加风控规则';
+        
+        if (rule) {
+            document.getElementById('rule-id').value = rule.id;
+            // 阶段一参数
+            document.getElementById('stop-loss-pct').value = rule.stop_loss_pct || rule.stop_loss_percent || 2.0;
+            document.getElementById('profit-target-pct').value = rule.profit_target_pct || rule.take_profit_percent || 5.0;
+            // 阶段二参数
+            document.getElementById('trail-from-high').value = (rule.trail_from_high || 0.75) * 100;
+            // 全局设置
+            document.getElementById('max-position-size').value = rule.max_position_size || '';
+            document.getElementById('max-daily-loss').value = rule.max_daily_loss || '';
+            document.getElementById('rule-active').checked = rule.is_active !== false;
+        } else {
+            // 清空表单
+            document.getElementById('risk-form').reset();
+            document.getElementById('rule-id').value = '';
+            // 设置默认值
+            document.getElementById('stop-loss-pct').value = 2.0;
+            document.getElementById('profit-target-pct').value = 5.0;
+            document.getElementById('trail-from-high').value = 75;
+        }
+
+        
+        document.getElementById('risk-modal').classList.add('modal-open');
+    }
+    
+    // 关闭风控规则模态框
+    function closeRiskModal() {
+        document.getElementById('risk-modal').classList.remove('modal-open');
+    }
+    
+    // 编辑规则
+    function editRule(id) {
+        fetch(`/api/risk_rule/${id}`)
+        .then(response => {
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                throw new Error('服务器返回非JSON响应');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                showRiskModal(data.rule);
+            } else {
+                showToast('获取规则失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error fetching rule:', error);
+            showToast('获取规则失败', 'error');
+        });
+    }
+    
+    // 切换规则状态
+    function toggleRule(id, enable) {
+        // 尝试从隐藏域获取token (优先) 或 meta标签
+        const csrfInput = document.getElementById('csrf-token');
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const csrfToken = csrfInput ? csrfInput.value : (csrfMeta ? csrfMeta.getAttribute('content') : '');
+        
+        fetch(`/api/risk_rule/${id}/toggle`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify({enable: enable})
+        })
+        .then(response => {
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                throw new Error('服务器返回非JSON响应');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                showToast('操作失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error toggling rule:', error);
+            showToast('操作失败', 'error');
+        });
+    }
+    
+    // 删除规则
+    function deleteRule(id) {
+        // 尝试从隐藏域获取token (优先) 或 meta标签
+        const csrfInput = document.getElementById('csrf-token');
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const csrfToken = csrfInput ? csrfInput.value : (csrfMeta ? csrfMeta.getAttribute('content') : '');
+        
+        showConfirmDialog('确认删除', '您确定要删除这个风控规则吗？此操作不可恢复。').then(function(confirmed) {
+            if (confirmed) {
+                fetch(`/api/risk_rule/${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'X-CSRFToken': csrfToken
+                    }
+                })
+                .then(response => {
+                    const contentType = response.headers.get('content-type') || '';
+                    if (!contentType.includes('application/json')) {
+                        throw new Error('服务器返回非JSON响应');
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    if (data.success) {
+                        location.reload();
+                    } else {
+                        showToast('删除失败: ' + data.message, 'error');
+                    }
+                })
+                .catch(error => {
+                    console.error('Error deleting rule:', error);
+                    showToast('删除失败', 'error');
+                });
+            }
+        });
+    }
+    
+    // 确认对话框函数
+    function showConfirmDialog(title, message) {
+        return new Promise(function(resolve) {
+            // 创建确认对话框元素
+            const dialog = document.createElement('div');
+            dialog.className = 'fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50';
+            dialog.innerHTML = `
+                <div class="bg-base-100 rounded-lg shadow-xl p-6 max-w-md w-full mx-4">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-base-content">${title}</h3>
+                        <button id="closeDialog" class="text-gray-400 hover:text-base-content/50">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-base-content">${message}</p>
+                    </div>
+                    <div class="flex justify-end space-x-3">
+                        <button id="cancelBtn" class="btn btn-outline">
+                            取消
+                        </button>
+                        <button id="confirmBtn" class="btn btn-primary">
+                            确定
+                        </button>
+                    </div>
+                </div>
+            `;
+            
+            // 添加到页面
+            document.body.appendChild(dialog);
+            
+            // 获取按钮元素
+            const closeDialog = dialog.querySelector('#closeDialog');
+            const cancelBtn = dialog.querySelector('#cancelBtn');
+            const confirmBtn = dialog.querySelector('#confirmBtn');
+            
+            // 关闭对话框函数
+            function closeDialogFunc() {
+                dialog.remove();
+                resolve(false);
+            }
+            
+            // 确认函数
+            function confirmFunc() {
+                dialog.remove();
+                resolve(true);
+            }
+            
+            // 绑定事件
+            closeDialog.addEventListener('click', closeDialogFunc);
+            cancelBtn.addEventListener('click', closeDialogFunc);
+            confirmBtn.addEventListener('click', confirmFunc);
+            
+            // ESC键关闭对话框
+            function keyHandler(e) {
+                if (e.key === 'Escape') {
+                    closeDialogFunc();
+                    document.removeEventListener('keydown', keyHandler);
+                }
+            }
+            
+            document.addEventListener('keydown', keyHandler);
+        });
+    }
+    
+    // 忽略警告
+    function dismissAlert(id) {
+        fetch(`/api/risk_alert/${id}/dismiss`, {
+            method: 'POST'
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                location.reload();
+            } else {
+                showToast('操作失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error dismissing alert:', error);
+            showToast('操作失败', 'error');
+        });
+    }
+    
+    // 表单提交处理
+    const riskForm = document.getElementById('risk-form');
+    if (riskForm) {
+        riskForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            console.log('Form submitted');
+            
+            // 显示加载状态
+            const submitBtn = this.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>保存中...';
+            submitBtn.disabled = true;
+            
+            const id = document.getElementById('rule-id').value;
+            
+            // 获取CSRF Token (使用多种方式尝试获取)
+            const csrfInput = document.getElementById('csrf-token');
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            const csrfToken = csrfInput ? csrfInput.value : (csrfMeta ? csrfMeta.getAttribute('content') : '');
+            
+            if (!csrfToken) {
+                console.error('CSRF Token not found');
+                showToast('安全验证失败：CSRF Token丢失', 'error');
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+                return;
+            }
+            
+            // 收集表单数据 (两阶段参数)
+            const data = {
+                // 阶段一参数
+                stop_loss_pct: parseFloat(document.getElementById('stop-loss-pct').value) || 2.0,
+                profit_target_pct: parseFloat(document.getElementById('profit-target-pct').value) || 5.0,
+                // 阶段二参数
+                trail_from_high: (parseFloat(document.getElementById('trail-from-high').value) || 75) / 100,
+                // 全局设置
+                max_position_size: parseFloat(document.getElementById('max-position-size').value) || 0,
+                max_daily_loss: parseFloat(document.getElementById('max-daily-loss').value) || 0,
+                is_active: document.getElementById('rule-active').checked
+            };
+            
+            // 发送请求
+            const url = id ? `/api/risk_rule/${id}` : '/api/risk_rule';
+            const method = id ? 'PUT' : 'POST';
+            
+            fetch(url, {
+                method: method,
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => {
+                const contentType = response.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    throw new Error('服务器返回非JSON响应');
+                }
+                return response.json();
+            })
+            .then(result => {
+                if (result.success) {
+                    closeRiskModal();
+                    location.reload();
+                } else {
+                    showToast('保存失败: ' + result.message, 'error');
+                    // 恢复按钮状态
+                    submitBtn.innerHTML = originalText;
+                    submitBtn.disabled = false;
+                }
+            })
+            .catch(error => {
+                console.error('Error saving rule:', error);
+                showToast('保存失败: ' + error.message, 'error');
+                // 恢复按钮状态
+                submitBtn.innerHTML = originalText;
+                submitBtn.disabled = false;
+            });
+        });
+    }
+</script>
+{% endblock %}

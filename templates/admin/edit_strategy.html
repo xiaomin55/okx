@@ -1,0 +1,605 @@
+{% extends "admin/base.html" %}
+
+{% block title %}编辑策略{% endblock %}
+
+{% block content %}
+<!-- CSRF Token -->
+<input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
+<div class="container mx-auto px-4 py-8">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div>
+            <h1 class="text-3xl font-bold text-base-content">编辑策略</h1>
+            <p class="text-base-content/70 mt-2">修改策略参数和风险管理设置</p>
+        </div>
+        <a href="{{ url_for('admin_strategies') }}" class="btn btn-outline">
+            <i class="fas fa-arrow-left mr-2"></i>返回策略列表
+        </a>
+    </div>
+    
+    <div class="card bg-base-100 shadow-xl border border-base-200">
+        <div class="bg-gradient-to-r from-primary to-secondary text-primary-content p-6 flex justify-between items-center shadow-md rounded-t-2xl">
+            <h3 class="font-bold text-2xl flex items-center">
+                <div class="w-10 h-10 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center mr-4 shadow-inner">
+                    <i class="fas fa-edit text-white"></i>
+                </div>
+                <span>编辑策略配置</span>
+            </h3>
+        </div>
+
+        <div class="card-body p-8 bg-base-50/50">
+            <form method="POST" action="{{ url_for('admin_update_strategy', strategy_id=strategy.id) }}" id="strategyForm" class="space-y-6">
+                {{ csrf_token() }}
+                
+                <!-- 1. 核心配置 (Core Config) -->
+                <div class="card bg-base-100 shadow-md border border-base-200 overflow-visible">
+                    <div class="card-body p-6">
+                        <h4 class="text-sm font-bold text-base-content/50 uppercase tracking-widest mb-6 flex items-center">
+                            <i class="fas fa-info-circle mr-2 text-primary"></i>基本信息
+                        </h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="form-control">
+                                <label class="label"><span class="label-text font-medium">策略名称</span></label>
+                                <input type="text" name="name" class="input input-bordered focus:input-primary transition-all" value="{{ strategy.name }}" required maxlength="100" placeholder="给策略起个响亮的名字">
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label"><span class="label-text font-medium">归属用户</span></label>
+                                <select name="user_id" class="select select-bordered focus:select-primary transition-all" required>
+                                    {% for user in users %}
+                                    <option value="{{ user.id }}" {% if user.id == strategy.user_id %}selected{% endif %}>
+                                        {{ user.username }} ({{ user.email }})
+                                    </option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            
+                            <div class="form-control md:col-span-2">
+                                <label class="label"><span class="label-text font-medium">策略描述</span></label>
+                                <textarea name="description" class="textarea textarea-bordered focus:textarea-primary h-24 transition-all" rows="2" maxlength="500" placeholder="描述策略的核心逻辑、适用行情等...">{{ strategy.description }}</textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. 策略引擎 (Strategy Engine) -->
+                <div class="card bg-base-100 shadow-md border border-base-200 overflow-visible">
+                    <div class="card-body p-6">
+                        <h4 class="text-sm font-bold text-base-content/50 uppercase tracking-widest mb-6 flex items-center">
+                            <i class="fas fa-microchip mr-2 text-primary"></i>策略引擎
+                        </h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="form-control">
+                                <label class="label"><span class="label-text font-medium">策略模型</span></label>
+                                <select name="strategy_type" id="strategy-type" class="select select-bordered select-lg focus:select-primary font-bold transition-all" onchange="updateStrategyParams()">
+                                    <option value="MEAN_REVERSION" {% if strategy.strategy_type == 'MEAN_REVERSION' %}selected{% endif %}>均值回归 (Mean Reversion)</option>
+                                    <option value="HIGH_WIN_RATE" {% if strategy.strategy_type == 'HIGH_WIN_RATE' %}selected{% endif %}>高胜率复合 (High Win Rate)</option>
+                                    <option value="ML_KERNEL_REGRESSION" {% if strategy.strategy_type == 'ML_KERNEL_REGRESSION' %}selected{% endif %}>ML 核回归 (Nadaraya-Watson)</option>
+                                    <option value="EMA_TRAILING_STOP" {% if strategy.strategy_type == 'EMA_TRAILING_STOP' %}selected{% endif %}>EMA 交叉追踪止损 (EMA Trailing Stop)</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label"><span class="label-text font-medium">交易所</span></label>
+                                <select name="exchange" class="select select-bordered select-lg focus:select-primary font-bold transition-all">
+                                    <option value="OKX" {% if strategy.get_parameters().exchange == 'OKX' %}selected{% endif %}>OKX 交易所</option>
+                                    <option value="Binance" {% if strategy.get_parameters().exchange == 'Binance' %}selected{% endif %}>Binance 币安</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Dynamic Parameters Area -->
+                        <div id="strategy-params-container" class="mt-8 bg-base-200/30 rounded-2xl p-1 transition-all duration-300 border border-base-200/50">
+                            <div id="strategy-params" class="p-2">
+                                AI 增强 CCI 参数
+                                    </h3>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">CCI周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-clock"></i></span>
+                                                <input type="number" name="ai_cci_period" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().cci_period or 14 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">EMA趋势周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-chart-line"></i></span>
+                                                <input type="number" name="ai_ema_period" class="input input-bordered pl-10 focus:input-primary w-full" min="20" max="200" value="{{ strategy.get_parameters().ema_period or 200 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">CCI触发阈值</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-ruler-vertical"></i></span>
+                                                <input type="number" name="ai_cci_threshold" class="input input-bordered pl-10 focus:input-primary w-full" min="50" max="200" value="{{ strategy.get_parameters().cci_threshold or 100 }}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- MEAN_REVERSION 策略参数 -->
+                                <div id="mean_reversion-params" class="strategy-param-section hidden bg-base-100 p-6 rounded-xl border border-primary/10 shadow-sm">
+                                    <h3 class="text-lg font-bold mb-6 flex items-center text-primary">
+                                        <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center mr-3">
+                                            <i class="fas fa-random text-primary"></i>
+                                        </div>
+                                        均值回归参数 (短线优化版)
+                                    </h3>
+                                    <div class="alert alert-info shadow-sm mb-4 p-3 text-xs">
+                                        <div class="flex items-center gap-2">
+                                            <i class="fas fa-info-circle text-info"></i>
+                                            <span>推荐 K 线周期：<strong>5m, 15m</strong> 或 <strong>1h</strong>。策略利用 RSI 和布林带捕捉价格回调。</span>
+                                        </div>
+                                    </div>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">RSI 周期 (短线：7)</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-clock"></i></span>
+                                                <input type="number" name="mr_rsi_period" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().rsi_period or 7 }}">
+                                            </div>
+                                            <label class="label"><span class="label-text-alt text-base-content/50">短线推荐：7</span></label>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">布林带周期 (短线：12)</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-circle-notch"></i></span>
+                                                <input type="number" name="mr_boll_period" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().boll_period or 12 }}">
+                                            </div>
+                                            <label class="label"><span class="label-text-alt text-base-content/50">短线推荐：12</span></label>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">RSI 买入阈值 (超卖：25)</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-arrow-down text-success"></i></span>
+                                                <input type="number" name="mr_rsi_buy" class="input input-bordered pl-10 focus:input-primary w-full" min="0" max="50" value="{{ strategy.get_parameters().rsi_buy or 25 }}">
+                                            </div>
+                                            <label class="label"><span class="label-text-alt text-base-content/50">短线推荐：25</span></label>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">RSI 卖出阈值 (超买：75)</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-arrow-up text-error"></i></span>
+                                                <input type="number" name="mr_rsi_sell" class="input input-bordered pl-10 focus:input-primary w-full" min="50" max="100" value="{{ strategy.get_parameters().rsi_sell or 75 }}">
+                                            </div>
+                                            <label class="label"><span class="label-text-alt text-base-content/50">短线推荐：75</span></label>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">布林带标准差</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-expand-alt"></i></span>
+                                                <input type="number" name="mr_boll_std" class="input input-bordered pl-10 focus:input-primary w-full" step="0.1" min="0.1" max="5" value="{{ strategy.get_parameters().boll_std or 2.0 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">软入场带宽比例 (0.10)</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-sliders-h"></i></span>
+                                                <input type="number" name="mr_soft_band_ratio" class="input input-bordered pl-10 focus:input-primary w-full" step="0.01" min="0.05" max="1" value="{{ strategy.get_parameters().soft_band_ratio or 0.10 }}">
+                                            </div>
+                                            <label class="label"><span class="label-text-alt text-base-content/50">短线推荐：0.10</span></label>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">软入场偏离阈值 (0.002)</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-ruler"></i></span>
+                                                <input type="number" name="mr_soft_deviation_threshold" class="input input-bordered pl-10 focus:input-primary w-full" step="0.001" min="0.001" max="0.05" value="{{ strategy.get_parameters().soft_deviation_threshold or 0.002 }}">
+                                            </div>
+                                            <label class="label"><span class="label-text-alt text-base-content/50">短线推荐：0.002</span></label>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label cursor-pointer justify-start gap-3">
+                                                <input type="checkbox" name="mr_reversal_confirm" class="checkbox" {% if strategy.get_parameters().reversal_confirm is not defined or strategy.get_parameters().reversal_confirm %}checked{% endif %}>
+                                                <span class="label-text">反转确认</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- HIGH_WIN_RATE 策略参数 -->
+                                <div id="high_win_rate-params" class="strategy-param-section hidden bg-base-100 p-6 rounded-xl border border-primary/10 shadow-sm">
+                                    <h3 class="text-lg font-bold mb-6 flex items-center text-primary">
+                                        <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center mr-3">
+                                            <i class="fas fa-trophy text-primary"></i>
+                                        </div>
+                                        高胜率复合策略参数
+                                    </h3>
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">RSI周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-clock"></i></span>
+                                                <input type="number" name="hwr_rsi_period" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().rsi_period or 14 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">布林带周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-circle-notch"></i></span>
+                                                <input type="number" name="hwr_bb_period" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().bb_period or 20 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">布林带标准差</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-expand-alt"></i></span>
+                                                <input type="number" name="hwr_bb_std" class="input input-bordered pl-10 focus:input-primary w-full" step="0.1" min="0.1" max="5" value="{{ strategy.get_parameters().bb_std or 2.0 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">ADX阈值</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-tachometer-alt"></i></span>
+                                                <input type="number" name="hwr_adx_threshold" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().adx_threshold or 18 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">EMA回踩阈值</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-undo"></i></span>
+                                                <input type="number" name="hwr_ema_retest_threshold" class="input input-bordered pl-10 focus:input-primary w-full" step="0.001" min="0.001" max="0.1" value="{{ strategy.get_parameters().ema_retest_threshold or 0.005 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label cursor-pointer justify-start gap-3">
+                                                <input type="checkbox" name="hwr_boll_filter" class="checkbox" {% if strategy.get_parameters().boll_filter is not defined or strategy.get_parameters().boll_filter %}checked{% endif %}>
+                                                <span class="label-text">启用布林带过滤</span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                CCI 零轴突破参数
+                                    </h3>
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">CCI周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-clock"></i></span>
+                                                <input type="number" name="cci0_period" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().period or 20 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">趋势周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-chart-line"></i></span>
+                                                <input type="number" name="cci0_trend_period" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="200" value="{{ strategy.get_parameters().trend_period or 50 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">入场阈值</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-ruler-vertical"></i></span>
+                                                <input type="number" name="cci0_threshold" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="200" value="{{ strategy.get_parameters().entry_threshold or 100 }}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                G-Channel 趋势参数
+                                    </h3>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">长度</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-ruler-horizontal"></i></span>
+                                                <input type="number" name="g_channel_length" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="200" value="{{ strategy.get_parameters().length or 100 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">倍数</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-times"></i></span>
+                                                <input type="number" name="g_channel_mult" class="input input-bordered pl-10 focus:input-primary w-full" step="0.1" min="0.1" max="10" value="{{ strategy.get_parameters().mult or 1.0 }}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                经典 CCI 参数
+                                    </h3>
+                                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">CCI周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-clock"></i></span>
+                                                <input type="number" name="cci_classic_period" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().period or 14 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">超买阈值</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-arrow-up text-error"></i></span>
+                                                <input type="number" name="cci_classic_overbought" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="200" value="{{ strategy.get_parameters().overbought or 100 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">超卖阈值</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-arrow-down text-success"></i></span>
+                                                <input type="number" name="cci_classic_oversold" class="input input-bordered pl-10 focus:input-primary w-full" min="-200" max="-1" value="{{ strategy.get_parameters().oversold or -100 }}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                剥头皮策略参数
+                                    </h3>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">快速EMA周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-forward"></i></span>
+                                                <input type="number" name="scalping_fast_ema" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().fast_ema or 5 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">慢速EMA周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-backward"></i></span>
+                                                <input type="number" name="scalping_slow_ema" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().slow_ema or 13 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">RSI周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-clock"></i></span>
+                                                <input type="number" name="scalping_rsi_period" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().rsi_period or 14 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">RSI阈值</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-ruler-vertical"></i></span>
+                                                <input type="number" name="scalping_rsi_threshold" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().rsi_threshold or 50 }}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- EMA_TRAILING_STOP 策略参数 -->
+                                <div id="ema_trailing_stop-params" class="strategy-param-section hidden bg-base-100 p-6 rounded-xl border border-primary/10 shadow-sm">
+                                    <h3 class="text-lg font-bold mb-6 flex items-center text-primary">
+                                        <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center mr-3">
+                                            <i class="fas fa-chart-line text-primary"></i>
+                                        </div>
+                                        EMA 交叉追踪止损参数
+                                    </h3>
+                                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">快速 EMA 周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-tachometer-alt"></i></span>
+                                                <input type="number" name="ema_fast_len" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().ema_fast_len or 12 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">慢速 EMA 周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-tachometer-alt"></i></span>
+                                                <input type="number" name="ema_slow_len" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="200" value="{{ strategy.get_parameters().ema_slow_len or 26 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control col-span-2">
+                                            <label class="label cursor-pointer justify-start gap-3">
+                                                <input type="checkbox" name="use_atr" class="checkbox" {% if strategy.get_parameters().use_atr is not defined or strategy.get_parameters().use_atr %}checked{% endif %}>
+                                                <div>
+                                                    <span class="label-text font-bold">启用 ATR 动态止损/目标</span>
+                                                    <p class="text-xs text-base-content/50 mt-0.5">根据市场波动率动态调整止损和目标</p>
+                                                </div>
+                                            </label>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">ATR 周期</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-wave-square"></i></span>
+                                                <input type="number" name="atr_len" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="100" value="{{ strategy.get_parameters().atr_len or 14 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">止损 ATR 倍数</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-arrow-down"></i></span>
+                                                <input type="number" name="stop_atr_mult" class="input input-bordered pl-10 focus:input-primary w-full" step="0.1" min="0.5" max="10" value="{{ strategy.get_parameters().stop_atr_mult or 2.0 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">目标 ATR 倍数</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-arrow-up"></i></span>
+                                                <input type="number" name="target_atr_mult" class="input input-bordered pl-10 focus:input-primary w-full" step="0.1" min="0.5" max="20" value="{{ strategy.get_parameters().target_atr_mult or 3.0 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control col-span-2">
+                                            <label class="label cursor-pointer justify-start gap-3">
+                                                <input type="checkbox" name="use_heikin_ashi" class="checkbox" {% if strategy.get_parameters().use_heikin_ashi %}checked{% endif %}>
+                                                <div>
+                                                    <span class="label-text font-bold">启用平均K线图 (Heikin-Ashi)</span>
+                                                    <p class="text-xs text-base-content/50 mt-0.5">使用平均K线计算 EMA，减少假信号</p>
+                                                </div>
+                                            </label>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">平滑次数</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-sync"></i></span>
+                                                <input type="number" name="heikin_ashi_smooth" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="5" value="{{ strategy.get_parameters().heikin_ashi_smooth or 1 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">止损百分比 (%) - 禁用 ATR 时</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-arrow-down"></i></span>
+                                                <input type="number" name="stop_pct" class="input input-bordered pl-10 focus:input-primary w-full" step="0.1" min="0.1" max="10" value="{{ strategy.get_parameters().stop_pct or 2.0 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">盈利目标百分比 (%) - 禁用 ATR 时</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-arrow-up"></i></span>
+                                                <input type="number" name="target_pct" class="input input-bordered pl-10 focus:input-primary w-full" step="0.1" min="0.1" max="20" value="{{ strategy.get_parameters().target_pct or 5.0 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">追踪止损比例</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-seedling"></i></span>
+                                                <input type="number" name="trail_ratio" class="input input-bordered pl-10 focus:input-primary w-full" step="0.05" min="0.1" max="0.95" value="{{ strategy.get_parameters().trail_ratio or 0.75 }}">
+                                            </div>
+                                        </div>
+                                        <div class="form-control">
+                                            <label class="label"><span class="label-text">最大持仓 K 线数</span></label>
+                                            <div class="relative">
+                                                <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fas fa-clock"></i></span>
+                                                <input type="number" name="max_holding_bars" class="input input-bordered pl-10 focus:input-primary w-full" min="1" max="500" value="{{ strategy.get_parameters().max_holding_bars or 48 }}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 3. 交易执行 (Execution) -->
+                <div class="card bg-base-100 shadow-md border border-base-200 overflow-visible">
+                    <div class="card-body p-6">
+                        <h4 class="text-sm font-bold text-base-content/50 uppercase tracking-widest mb-6 flex items-center">
+                            <i class="fas fa-bolt mr-2 text-primary"></i>交易执行
+                        </h4>
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div class="form-control">
+                                <label class="label"><span class="label-text">交易对</span></label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-base-content/50"><i class="fab fa-bitcoin"></i></span>
+                                    <input type="text" name="symbol" class="input input-bordered w-full pl-10 font-mono focus:input-primary" value="{{ strategy.get_parameters().symbol or '' }}" placeholder="BTC-USDT" required maxlength="20">
+                                </div>
+                                <label class="label"><span class="label-text-alt text-base-content/50">格式: BASE-QUOTE</span></label>
+                            </div>
+                            <div class="form-control">
+                                <label class="label"><span class="label-text">K线周期</span></label>
+                                <select name="kline_interval" class="select select-bordered font-mono focus:select-primary">
+                                    <option value="5m" {% if strategy.get_parameters().kline_interval == '5m' %}selected{% endif %}>5m</option>
+                                    <option value="15m" {% if strategy.get_parameters().kline_interval == '15m' %}selected{% endif %}>15m</option>
+                                    <option value="30m" {% if strategy.get_parameters().kline_interval == '30m' %}selected{% endif %}>30m</option>
+                                    <option value="1h" {% if strategy.get_parameters().kline_interval == '1h' %}selected{% endif %}>1h</option>
+                                    <option value="4h" {% if strategy.get_parameters().kline_interval == '4h' %}selected{% endif %}>4h</option>
+                                    <option value="1d" {% if strategy.get_parameters().kline_interval == '1d' %}selected{% endif %}>1d</option>
+                                </select>
+                            </div>
+                            <div class="form-control">
+                                <label class="label"><span class="label-text">杠杆倍数</span></label>
+                                <div class="relative">
+                                    <input type="number" name="leverage" class="input input-bordered w-full pr-8 focus:input-primary" min="1" step="1" value="{{ strategy.get_parameters().leverage or '' }}" placeholder="5">
+                                    <span class="absolute inset-y-0 right-0 flex items-center pr-3 text-base-content/50 font-bold">x</span>
+                                </div>
+                            </div>
+                            <div class="form-control">
+                                <label class="label"><span class="label-text">单次开仓 (USDT)</span></label>
+                                <div class="relative">
+                                    <input type="number" name="trade_amount" class="input input-bordered w-full pr-12 focus:input-primary" min="0" step="0.0001" value="{{ strategy.get_parameters().trade_amount or '' }}" placeholder="10">
+                                    <span class="absolute inset-y-0 right-0 flex items-center pr-3 text-base-content/50 text-xs">USDT</span>
+                                </div>
+                            </div>
+                            <div class="form-control">
+                                <label class="label"><span class="label-text">保证金模式</span></label>
+                                <select name="margin_mode" class="select select-bordered focus:select-primary">
+                                    <option value="cross" {% if strategy.get_parameters().tdMode == 'cross' %}selected{% endif %}>全仓模式</option>
+                                    <option value="isolated" {% if strategy.get_parameters().tdMode == 'isolated' %}selected{% endif %}>逐仓模式</option>
+                                </select>
+                            </div>
+                            <div class="form-control">
+                                <label class="label"><span class="label-text">持仓方向</span></label>
+                                <select name="position_mode" class="select select-bordered focus:select-primary">
+                                    <option value="both" {% if strategy.get_parameters().position_mode == 'both' %}selected{% endif %}>双向持仓</option>
+                                    <option value="long" {% if strategy.get_parameters().position_mode == 'long' %}selected{% endif %}>仅做多</option>
+                                    <option value="short" {% if strategy.get_parameters().position_mode == 'short' %}selected{% endif %}>仅做空</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4. 风险控制与AI (Risk & AI) -->
+                <div class="card bg-base-100 shadow-md border border-base-200 overflow-visible">
+                    <div class="card-body p-6">
+                        <h4 class="text-sm font-bold text-base-content/50 uppercase tracking-widest mb-6 flex items-center">
+                            <i class="fas fa-shield-alt mr-2 text-primary"></i>风险控制
+                        </h4>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="form-control">
+                                <label class="label"><span class="label-text text-success font-semibold">止盈比例 (%)</span></label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-success"><i class="fas fa-arrow-up"></i></span>
+                                    <input type="number" name="take_profit" class="input input-bordered w-full pl-10 pr-8 text-success font-bold focus:input-success focus:ring-2 focus:ring-success/20" step="0.1" min="0" max="1000" value="{{ risk_mgmt.take_profit_percent if risk_mgmt else 0 }}" placeholder="0">
+                                    <span class="absolute inset-y-0 right-0 flex items-center pr-3 text-base-content/50">%</span>
+                                </div>
+                                <label class="label"><span class="label-text-alt text-base-content/50">0表示不设置</span></label>
+                            </div>
+                            <div class="form-control">
+                                <label class="label"><span class="label-text text-error font-semibold">止损比例 (%)</span></label>
+                                <div class="relative">
+                                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-error"><i class="fas fa-arrow-down"></i></span>
+                                    <input type="number" name="stop_loss" class="input input-bordered w-full pl-10 pr-8 text-error font-bold focus:input-error focus:ring-2 focus:ring-error/20" step="0.1" min="0" max="100" value="{{ risk_mgmt.stop_loss_percent if risk_mgmt else 0 }}" placeholder="0">
+                                    <span class="absolute inset-y-0 right-0 flex items-center pr-3 text-base-content/50">%</span>
+                                </div>
+                                <label class="label"><span class="label-text-alt text-base-content/50">0表示不设置</span></label>
+                            </div>
+                        </div>
+
+                        <div class="divider my-4"></div>
+
+                        <div class="flex items-center justify-between bg-base-200/50 p-4 rounded-xl">
+                            <div>
+                                <h3 class="font-bold flex items-center">
+                                    <i class="fas fa-brain text-secondary mr-2"></i> AI 智能分析
+                                </h3>
+                                <p class="text-xs text-base-content/60 mt-1">启用AI辅助分析市场趋势和优化参数</p>
+                            </div>
+                            <label class="label cursor-pointer justify-between hover:bg-base-200/50 p-3 rounded-xl transition-colors border border-transparent hover:border-base-200">
+                                <span class="label-text flex items-center font-medium"><i class="fas fa-chart-line mr-3 text-primary"></i>启用 AI 复盘分析</span> 
+                                <input type="checkbox" name="use_ai" class="toggle toggle-secondary toggle-lg" {% if strategy.use_ai_analysis %}checked{% endif %} onchange="toggleAISettings()">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Footer Buttons -->
+                <div class="flex justify-end gap-4 mt-8 pt-6 border-t border-base-200">
+                    <a href="{{ url_for('admin_strategies') }}" class="btn btn-ghost hover:bg-base-200">取消</a>
+                    <button type="submit" class="btn btn-primary px-8 shadow-lg shadow-primary/30">
+                        <i class="fas fa-save mr-2"></i>保存更改
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function updateStrategyParams() {
+    // 隐藏所有参数部分
+    const sections = document.querySelectorAll('.strategy-param-section');
+    sections.forEach(section => {
+        section.classList.add('hidden');
+    });
+    
+    // 显示选中的参数部分
+    const type = document.getElementById('strategy-type').value;
+    const paramsId = type.toLowerCase() + '-params';
+    const selectedSection = document.getElementById(paramsId);
+    if (selectedSection) {
+        selectedSection.classList.remove('hidden');
+    }
+}
+
+function toggleAISettings() {
+    // Optional: add logic if there are dependent fields
+}
+
+// 页面加载时初始化
+document.addEventListener('DOMContentLoaded', function() {
+    updateStrategyParams();
+});
+</script>
+{% endblock %}

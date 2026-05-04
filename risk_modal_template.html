@@ -1,0 +1,136 @@
+<!-- 风控规则模态框 -->
+<div id="risk-modal" class="modal">
+    <div class="modal-box max-w-3xl rounded-2xl">
+        <h3 class="font-bold text-xl mb-4 text-base-content" id="modal-title">添加风控规则</h3>
+        <form id="risk-form">
+            <input type="hidden" id="rule-id">
+            
+            <!-- 阶段一：止损阶段 -->
+            <div class="card bg-base-200 mb-4">
+                <div class="card-body p-4">
+                    <h4 class="font-bold text-lg text-base-content mb-3">
+                        <i class="fas fa-stop-circle text-error mr-2"></i>阶段一：止损阶段
+                    </h4>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text text-base-content">止损百分比 (%)</span>
+                            </label>
+                            <input type="number" id="stop-loss-pct" class="input input-bordered rounded-lg focus:ring-2 focus:ring-blue-500" step="0.1" min="0" max="100" placeholder="默认：2.0" required>
+                            <label class="label">
+                                <span class="label-text-alt text-base-content/70">基于入场价计算</span>
+                            </label>
+                        </div>
+                        
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text text-base-content">盈利目标 (%)</span>
+                            </label>
+                            <input type="number" id="profit-target-pct" class="input input-bordered rounded-lg focus:ring-2 focus:ring-blue-500" step="0.1" min="0" max="100" placeholder="默认：5.0" required>
+                            <label class="label">
+                                <span class="label-text-alt text-base-content/70">触发后进入阶段二</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 阶段二：追踪止损 -->
+            <div class="card bg-base-200 mb-4">
+                <div class="card-body p-4">
+                    <h4 class="font-bold text-lg text-base-content mb-3">
+                        <i class="fas fa-chart-line text-success mr-2"></i>阶段二：追踪止损
+                    </h4>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text text-base-content">回撤保留比例 (%)</span>
+                            </label>
+                            <input type="number" id="trail-from-high" class="input input-bordered rounded-lg focus:ring-2 focus:ring-green-500" step="1" min="0" max="100" placeholder="默认：75" required>
+                            <label class="label">
+                                <span class="label-text-alt text-base-content/70">保留 75% 利润，允许 25% 回撤</span>
+                            </label>
+                        </div>
+                        
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text text-base-content">最小盈利触发 (%)</span>
+                            </label>
+                            <input type="number" id="trail-min-profit" class="input input-bordered rounded-lg focus:ring-2 focus:ring-green-500" step="0.1" min="0" max="100" placeholder="默认：1.0" required>
+                            <label class="label">
+                                <span class="label-text-alt text-base-content/70">达到此盈利后激活追踪</span>
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- ATR 动态计算 -->
+            <div class="card bg-base-200 mb-4">
+                <div class="card-body p-4">
+                    <div class="form-control">
+                        <label class="label cursor-pointer">
+                            <span class="label-text text-base-content font-bold">
+                                <i class="fas fa-wave-square text-info mr-2"></i>使用 ATR 动态计算止损/目标位
+                            </span>
+                            <input type="checkbox" id="use-atr" class="checkbox checkbox-info">
+                        </label>
+                    </div>
+                    
+                    <div id="atr-settings" class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-2">
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text text-base-content">ATR 止损倍数</span>
+                            </label>
+                            <input type="number" id="atr-multiplier" class="input input-bordered rounded-lg" step="0.5" min="0.5" placeholder="默认：2.0">
+                        </div>
+                        
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text text-base-content">ATR 止盈倍数</span>
+                            </label>
+                            <input type="number" id="atr-tp-multiplier" class="input input-bordered rounded-lg" step="0.5" min="0.5" placeholder="默认：4.0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 全局设置 -->
+            <div class="card bg-base-200 mb-4">
+                <div class="card-body p-4">
+                    <h4 class="font-bold text-base-content mb-3">全局设置</h4>
+                    
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text text-base-content">最大仓位 (USDT)</span>
+                            </label>
+                            <input type="number" id="max-position-size" class="input input-bordered rounded-lg" step="0.01" min="0" placeholder="例如：1000.0">
+                        </div>
+                        
+                        <div class="form-control">
+                            <label class="label">
+                                <span class="label-text text-base-content">每日最大亏损 (USDT)</span>
+                            </label>
+                            <input type="number" id="max-daily-loss" class="input input-bordered rounded-lg" step="0.01" min="0" placeholder="例如：500.0">
+                        </div>
+                    </div>
+                    
+                    <div class="form-control mt-2">
+                        <label class="label cursor-pointer">
+                            <span class="label-text text-base-content">启用规则</span>
+                            <input type="checkbox" id="rule-active" class="checkbox checkbox-primary" checked>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="modal-action">
+                <button type="button" class="btn rounded-lg" onclick="closeRiskModal()">取消</button>
+                <button type="submit" class="btn btn-primary rounded-lg">保存</button>
+            </div>
+        </form>
+    </div>
+</div>

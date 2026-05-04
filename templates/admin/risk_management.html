@@ -1,0 +1,292 @@
+{% extends "admin/base.html" %}
+
+{% block title %}风险管理 - 管理员后台{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex justify-between items-center mb-6">
+        <div class="flex items-center gap-3">
+            <div class="p-3 bg-gradient-to-r from-red-500 to-orange-500 rounded-xl shadow-lg text-white">
+                <i class="fas fa-shield-alt text-2xl"></i>
+            </div>
+            <div>
+                <h1 class="text-3xl font-bold text-base-content">风险管理</h1>
+                <p class="text-base-content/70 mt-1">监控用户风险指标与系统风控设置</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2">
+            <div class="badge badge-info gap-1 text-white shadow-sm p-3">
+                <i class="fas fa-users text-xs"></i>
+                用户数: {{ total_users }}
+            </div>
+            <div class="badge badge-success gap-1 text-white shadow-sm p-3">
+                <i class="fas fa-check-circle text-xs"></i>
+                正常: {{ normal_users }}
+            </div>
+            <div class="badge badge-warning gap-1 text-white shadow-sm p-3">
+                <i class="fas fa-exclamation-circle text-xs"></i>
+                警告: {{ warning_users }}
+            </div>
+            <div class="badge badge-error gap-1 text-white shadow-sm p-3">
+                <i class="fas fa-radiation text-xs"></i>
+                高风险: {{ high_risk_users }}
+            </div>
+        </div>
+    </div>
+
+    <!-- 风险概览卡片 -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        <div class="card bg-base-100 shadow-md hover:shadow-xl transition-all duration-300 border border-gray-100 group">
+            <div class="card-body p-6 flex flex-row items-center gap-4">
+                <div class="p-4 rounded-full bg-blue-500/10 text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors duration-300 shadow-sm">
+                    <i class="fas fa-chart-line text-2xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-medium text-base-content/50">总风险暴露</h3>
+                    <p class="text-2xl font-bold text-base-content mt-1">{{ "%.2f"|format(total_exposure) }} USDT</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card bg-base-100 shadow-md hover:shadow-xl transition-all duration-300 border border-gray-100 group">
+            <div class="card-body p-6 flex flex-row items-center gap-4">
+                <div class="p-4 rounded-full bg-green-500/10 text-green-600 group-hover:bg-green-600 group-hover:text-white transition-colors duration-300 shadow-sm">
+                    <i class="fas fa-user-shield text-2xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-medium text-base-content/50">平均止损率</h3>
+                    <p class="text-2xl font-bold text-base-content mt-1">{{ "%.1f"|format(avg_stop_loss) }}%</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="card bg-base-100 shadow-md hover:shadow-xl transition-all duration-300 border border-gray-100 group">
+            <div class="card-body p-6 flex flex-row items-center gap-4">
+                <div class="p-4 rounded-full bg-orange-50 text-orange-600 group-hover:bg-orange-600 group-hover:text-white transition-colors duration-300 shadow-sm">
+                    <i class="fas fa-exclamation-triangle text-2xl"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-medium text-base-content/50">高风险交易</h3>
+                    <p class="text-2xl font-bold text-base-content mt-1">{{ high_risk_trades }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 用户风险管理表格 -->
+    <div class="card bg-base-100 shadow-xl border border-gray-100 mb-8">
+        <div class="card-body p-0">
+            <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-base-200/50">
+                <div class="flex items-center gap-2">
+                    <i class="fas fa-users-cog text-base-content/50"></i>
+                    <h2 class="text-lg font-bold text-base-content">用户风险管理</h2>
+                </div>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="table w-full">
+                    <thead>
+                        <tr class="bg-base-200 border-b border-gray-100">
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">用户</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">风险等级</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">止损设置(保证金%)</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">仓位限制</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">杠杆限制</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for user_risk in user_risks %}
+                        <tr class="hover:bg-base-200/50 transition-colors group">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center gap-3">
+                                    <div class="avatar placeholder">
+                                        <div class="bg-gray-100 text-base-content/70 rounded-full w-8 h-8 group-hover:bg-primary group-hover:text-white transition-colors">
+                                            <span class="text-xs font-bold">{{ user_risk.user.username[:1].upper() }}</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-bold text-base-content">{{ user_risk.user.username }}</div>
+                                        <div class="text-xs text-base-content/50">{{ user_risk.user.email }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                {% if user_risk.risk_level == 'low' %}
+                                    <div class="badge badge-success badge-outline gap-1">
+                                        <i class="fas fa-shield-alt text-xs"></i> 低风险
+                                    </div>
+                                {% elif user_risk.risk_level == 'medium' %}
+                                    <div class="badge badge-warning badge-outline gap-1">
+                                        <i class="fas fa-exclamation-circle text-xs"></i> 中风险
+                                    </div>
+                                {% else %}
+                                    <div class="badge badge-error badge-outline gap-1">
+                                        <i class="fas fa-radiation text-xs"></i> 高风险
+                                    </div>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-base-content">
+                                {{ "%.1f"|format(user_risk.stop_loss_percentage) }}%
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-base-content">
+                                {{ "%.2f"|format(user_risk.position_limit) }} USDT
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <span class="badge badge-ghost font-mono">{{ user_risk.leverage_limit }}x</span>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                <div class="flex items-center gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                                    <button type="button" data-action="edit-risk-settings" data-user-id="{{ user_risk.user_id }}"
+                                            class="btn btn-sm btn-square btn-ghost text-primary tooltip"
+                                            data-tip="编辑风险设置">
+                                        <i class="fas fa-edit"></i>
+                                    </button>
+                                    <button type="button" data-action="view-risk-history" data-user-id="{{ user_risk.user_id }}"
+                                            class="btn btn-sm btn-square btn-ghost text-info tooltip"
+                                            data-tip="查看风险历史">
+                                        <i class="fas fa-history"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr>
+                            <td colspan="6" class="px-6 py-12 text-center text-base-content/50">
+                                <div class="flex flex-col items-center justify-center">
+                                    <i class="fas fa-inbox text-4xl text-gray-300 mb-3"></i>
+                                    <p>暂无风险管理记录</p>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 系统风险设置 -->
+    <div class="bg-base-100 rounded-lg shadow-md overflow-hidden">
+        <div class="px-6 py-4 border-b border-base-200">
+            <h2 class="text-xl font-semibold text-base-content">系统风险设置</h2>
+        </div>
+        <div class="p-6">
+            <form id="systemRiskForm">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-base-content mb-2">全局止损阈值 (%)</label>
+                        <input type="number" name="global_stop_loss" value="{{ system_settings.global_stop_loss }}" 
+                               min="1" max="50" step="0.1"
+                               class="w-full border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-base-content mb-2">最大杠杆倍数</label>
+                        <input type="number" name="max_leverage" value="{{ system_settings.max_leverage }}" 
+                               min="1" max="100" step="1"
+                               class="w-full border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-base-content mb-2">单笔交易最大金额 (USDT)</label>
+                        <input type="number" name="max_trade_amount" value="{{ system_settings.max_trade_amount }}" 
+                               min="10" max="100000" step="10"
+                               class="w-full border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-base-content mb-2">每日交易限额 (USDT)</label>
+                        <input type="number" name="daily_trade_limit" value="{{ system_settings.daily_trade_limit }}" 
+                               min="100" max="1000000" step="100"
+                               class="w-full border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                
+                <div class="mt-6">
+                    <label class="flex items-center">
+                        <input type="checkbox" name="enable_risk_monitoring" 
+                               {% if system_settings.enable_risk_monitoring %}checked{% endif %}
+                               class="rounded border-base-300 text-blue-600 focus:ring-blue-500">
+                        <span class="ml-2 text-sm text-base-content">启用实时风险监控</span>
+                    </label>
+                </div>
+                
+                <div class="mt-6">
+                    <label class="flex items-center">
+                        <input type="checkbox" name="auto_stop_trading" 
+                               {% if system_settings.auto_stop_trading %}checked{% endif %}
+                               class="rounded border-base-300 text-blue-600 focus:ring-blue-500">
+                        <span class="ml-2 text-sm text-base-content">风险超限时自动停止交易</span>
+                    </label>
+                </div>
+                
+                <div class="mt-6 flex justify-end">
+                    <button type="submit" class="bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition-colors">
+                        保存系统设置
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+function editRiskSettings(userId) {
+    // 这里应该打开编辑风险设置的模态框
+    alert('编辑用户 ' + userId + ' 的风险设置');
+    // 实际实现中应该打开模态框或跳转到编辑页面
+}
+
+function viewRiskHistory(userId) {
+    // 这里应该打开风险历史记录的模态框
+    alert('查看用户 ' + userId + ' 的风险历史');
+    // 实际实现中应该打开模态框或跳转到历史页面
+}
+
+document.addEventListener('click', function(event) {
+    const editBtn = event.target.closest('[data-action="edit-risk-settings"]');
+    if (editBtn) {
+        const userId = parseInt(editBtn.getAttribute('data-user-id'), 10);
+        if (!Number.isNaN(userId)) {
+            editRiskSettings(userId);
+        }
+        return;
+    }
+    const historyBtn = event.target.closest('[data-action="view-risk-history"]');
+    if (historyBtn) {
+        const userId = parseInt(historyBtn.getAttribute('data-user-id'), 10);
+        if (!Number.isNaN(userId)) {
+            viewRiskHistory(userId);
+        }
+    }
+});
+
+document.getElementById('systemRiskForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const formData = new FormData(this);
+    const data = Object.fromEntries(formData.entries());
+    
+    fetch('/api/admin/risk-settings', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        },
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            alert('系统风险设置已保存');
+        } else {
+            alert('保存失败: ' + data.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('保存失败，请重试');
+    });
+});
+</script>
+{% endblock %}

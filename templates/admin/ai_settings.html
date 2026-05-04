@@ -1,0 +1,481 @@
+{% extends "admin/base.html" %}
+
+{% block title %}AI设置管理{% endblock %}
+
+{% block content %}
+<!-- CSRF Token -->
+<input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
+<div class="container mx-auto px-4 py-8">
+    <!-- Header -->
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4 animate-fade-in-down">
+        <div class="flex items-center gap-3">
+            <div class="p-3 bg-gradient-to-br from-purple-500 to-indigo-600 rounded-xl shadow-lg shadow-purple-500/20 text-white">
+                <i class="fas fa-brain text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-2xl font-bold text-base-content">AI设置管理</h1>
+                <p class="text-base-content/50 text-sm mt-1">配置系统AI分析功能和API密钥</p>
+            </div>
+        </div>
+        <div class="flex gap-2 items-center">
+            <a href="{{ url_for('admin_ai_logs') }}" class="btn btn-primary btn-sm gap-2">
+                <i class="fas fa-list-alt"></i> 查看AI日志
+            </a>
+            <div class="badge badge-primary badge-lg gap-2 shadow-sm">
+                <i class="fas fa-shield-alt"></i>
+                管理员专用
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+        <!-- Left Column: Settings Forms -->
+        <div class="lg:col-span-2 space-y-8">
+            <!-- API密钥设置 -->
+            <div class="card bg-base-100 shadow-xl border border-base-200 animate-fade-in-up">
+                <div class="card-body p-6">
+                    <div class="flex items-center gap-3 mb-6 pb-4 border-b border-base-200">
+                        <div class="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center text-primary">
+                            <i class="fas fa-key text-lg"></i>
+                        </div>
+                        <div>
+                            <h2 class="card-title text-base-content">API密钥设置</h2>
+                            <p class="text-xs text-base-content/60">配置各AI服务提供商的访问凭证</p>
+                        </div>
+                    </div>
+                    
+                    <form id="api-keys-form" class="space-y-6">
+                        <div class="grid grid-cols-1 gap-6">
+                            <!-- DeepSeek API密钥 -->
+                            <div class="form-control group">
+                                <label class="label">
+                                    <span class="label-text font-medium flex items-center gap-2">
+                                        <i class="fas fa-robot text-primary/70"></i> DeepSeek API密钥
+                                    </span>
+                                </label>
+                                <div class="relative">
+                                    <input type="password" id="deepseek-api-key" name="deepseek_api_key" 
+                                           class="input input-bordered w-full pr-10 transition-all focus:input-primary bg-base-50 focus:bg-base-100" 
+                                           placeholder="输入DeepSeek API密钥"
+                                           value="{{ api_keys.deepseek if api_keys else '' }}">
+                                    <button type="button" class="absolute right-3 top-3 text-base-content/50 hover:text-primary transition-colors" 
+                                            onclick="togglePasswordVisibility('deepseek-api-key')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                                <label class="label">
+                                    <span class="label-text-alt text-base-content/50">用于DeepSeek-V3模型调用</span>
+                                </label>
+                            </div>
+
+                            <!-- OpenAI API密钥 -->
+                            <div class="form-control group">
+                                <label class="label">
+                                    <span class="label-text font-medium flex items-center gap-2">
+                                        <i class="fas fa-cube text-success/70"></i> OpenAI API密钥
+                                    </span>
+                                </label>
+                                <div class="relative">
+                                    <input type="password" id="openai-api-key" name="openai_api_key" 
+                                           class="input input-bordered w-full pr-10 transition-all focus:input-primary bg-base-50 focus:bg-base-100" 
+                                           placeholder="输入OpenAI API密钥"
+                                           value="{{ api_keys.openai if api_keys else '' }}">
+                                    <button type="button" class="absolute right-3 top-3 text-base-content/50 hover:text-primary transition-colors" 
+                                            onclick="togglePasswordVisibility('openai-api-key')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                                <label class="label">
+                                    <span class="label-text-alt text-base-content/50">用于GPT-4模型调用</span>
+                                </label>
+                            </div>
+
+                            <!-- Anthropic API密钥 -->
+                            <div class="form-control group">
+                                <label class="label">
+                                    <span class="label-text font-medium flex items-center gap-2">
+                                        <i class="fas fa-brain text-warning/70"></i> Anthropic API密钥
+                                    </span>
+                                </label>
+                                <div class="relative">
+                                    <input type="password" id="anthropic-api-key" name="anthropic_api_key" 
+                                           class="input input-bordered w-full pr-10 transition-all focus:input-primary bg-base-50 focus:bg-base-100" 
+                                           placeholder="输入Anthropic API密钥"
+                                           value="{{ api_keys.anthropic if api_keys else '' }}">
+                                    <button type="button" class="absolute right-3 top-3 text-base-content/50 hover:text-primary transition-colors" 
+                                            onclick="togglePasswordVisibility('anthropic-api-key')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                                <label class="label">
+                                    <span class="label-text-alt text-base-content/50">用于Claude-3模型调用</span>
+                                </label>
+                            </div>
+
+                            <!-- Google API密钥 -->
+                            <div class="form-control group">
+                                <label class="label">
+                                    <span class="label-text font-medium flex items-center gap-2">
+                                        <i class="fas fa-gem text-info/70"></i> Google API密钥
+                                    </span>
+                                </label>
+                                <div class="relative">
+                                    <input type="password" id="google-api-key" name="google_api_key" 
+                                           class="input input-bordered w-full pr-10 transition-all focus:input-primary bg-base-50 focus:bg-base-100" 
+                                           placeholder="输入Google API密钥"
+                                           value="{{ api_keys.google if api_keys else '' }}">
+                                    <button type="button" class="absolute right-3 top-3 text-base-content/50 hover:text-primary transition-colors" 
+                                            onclick="togglePasswordVisibility('google-api-key')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                                <label class="label">
+                                    <span class="label-text-alt text-base-content/50">用于Gemini-Pro模型调用</span>
+                                </label>
+                            </div>
+
+                            <!-- Xiaomi MiMo API密钥 -->
+                            <div class="form-control group">
+                                <label class="label">
+                                    <span class="label-text font-medium flex items-center gap-2">
+                                        <i class="fas fa-mobile-alt text-orange-500/70"></i> Xiaomi MiMo API密钥
+                                    </span>
+                                </label>
+                                <div class="relative">
+                                    <input type="password" id="xiaomi-api-key" name="xiaomi_api_key" 
+                                           class="input input-bordered w-full pr-10 transition-all focus:input-primary bg-base-50 focus:bg-base-100" 
+                                           placeholder="输入Xiaomi MiMo API密钥"
+                                           value="{{ api_keys.xiaomi if api_keys else '' }}">
+                                    <button type="button" class="absolute right-3 top-3 text-base-content/50 hover:text-primary transition-colors" 
+                                            onclick="togglePasswordVisibility('xiaomi-api-key')">
+                                        <i class="fas fa-eye"></i>
+                                    </button>
+                                </div>
+                                <label class="label">
+                                    <span class="label-text-alt text-base-content/50">用于Xiaomi MiMo模型调用</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="card-actions justify-end pt-4 border-t border-base-200">
+                            <button type="submit" class="btn btn-primary gap-2">
+                                <i class="fas fa-save"></i> 保存API密钥
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+
+            <!-- AI分析设置 -->
+            <div class="card bg-base-100 shadow-xl border border-base-200 animate-fade-in-up" style="animation-delay: 0.1s;">
+                <div class="card-body p-6">
+                    <div class="flex items-center gap-3 mb-6 pb-4 border-b border-base-200">
+                        <div class="w-10 h-10 rounded-lg bg-secondary/10 flex items-center justify-center text-secondary">
+                            <i class="fas fa-cog text-lg"></i>
+                        </div>
+                        <div>
+                            <h2 class="card-title text-base-content">AI分析设置</h2>
+                            <p class="text-xs text-base-content/60">调整AI分析模型的行为参数</p>
+                        </div>
+                    </div>
+                    
+                    <form id="ai-settings-form" class="space-y-6">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <!-- 默认AI模型 -->
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-medium">默认AI模型</span>
+                                </label>
+                                <select name="default_model" class="select select-bordered w-full focus:select-primary bg-base-50 focus:bg-base-100 transition-all">
+                                    <option value="DeepSeek-V3" {% if ai_settings and ai_settings.default_model == 'DeepSeek-V3' %}selected{% endif %}>DeepSeek-V3</option>
+                                    <option value="DeepSeek-Reasoner" {% if ai_settings and ai_settings.default_model == 'DeepSeek-Reasoner' %}selected{% endif %}>DeepSeek-Reasoner</option>
+                                    <option value="Xiaomi MiMo" {% if ai_settings and ai_settings.default_model == 'Xiaomi MiMo' %}selected{% endif %}>Xiaomi MiMo</option>
+                                    <option value="GPT-4" {% if ai_settings and ai_settings.default_model == 'GPT-4' %}selected{% endif %}>GPT-4</option>
+                                    <option value="Claude-3" {% if ai_settings and ai_settings.default_model == 'Claude-3' %}selected{% endif %}>Claude-3</option>
+                                    <option value="Gemini-Pro" {% if ai_settings and ai_settings.default_model == 'Gemini-Pro' %}selected{% endif %}>Gemini-Pro</option>
+                                </select>
+                                <label class="label">
+                                    <span class="label-text-alt text-base-content/50">系统默认使用的AI模型</span>
+                                </label>
+                            </div>
+                            
+                            <!-- 默认温度参数 -->
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-medium">默认温度参数</span>
+                                </label>
+                                <div class="flex items-center gap-4">
+                                    <input type="range" min="0" max="10" value="{{ (ai_settings.default_temperature * 10)|int if ai_settings else 7 }}" class="range range-primary range-xs flex-1" oninput="this.nextElementSibling.value = this.value / 10">
+                                    <input type="number" name="default_temperature" class="input input-bordered w-20 text-center font-mono" 
+                                           step="0.1" min="0" max="1" 
+                                           value="{{ ai_settings.default_temperature if ai_settings else 0.7 }}">
+                                </div>
+                                <label class="label">
+                                    <span class="label-text-alt text-base-content/50">0-1之间，值越高输出越随机</span>
+                                </label>
+                            </div>
+                            
+                            <!-- 默认分析频率 -->
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-medium">默认分析频率(分钟)</span>
+                                </label>
+                                <div class="relative">
+                                    <input type="number" name="default_frequency" class="input input-bordered w-full pr-12 focus:input-primary transition-all" 
+                                           min="1" max="1440" 
+                                           value="{{ ai_settings.default_frequency if ai_settings else 60 }}">
+                                    <span class="absolute right-4 top-3 text-sm text-base-content/50">min</span>
+                                </div>
+                                <label class="label">
+                                    <span class="label-text-alt text-base-content/50">1-1440分钟(1天)</span>
+                                </label>
+                            </div>
+                            
+                            <!-- 最大并发分析数 -->
+                            <div class="form-control">
+                                <label class="label">
+                                    <span class="label-text font-medium">最大并发分析数</span>
+                                </label>
+                                <div class="relative">
+                                    <input type="number" name="max_concurrent_analysis" class="input input-bordered w-full focus:input-primary transition-all" 
+                                           min="1" max="10" 
+                                           value="{{ ai_settings.max_concurrent_analysis if ai_settings else 3 }}">
+                                </div>
+                                <label class="label">
+                                    <span class="label-text-alt text-base-content/50">同时运行的最大AI分析任务数</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="divider">高级选项</div>
+
+                        <!-- 开关设置 -->
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div class="form-control">
+                                <label class="label cursor-pointer justify-start gap-4 p-3 border border-base-200 rounded-lg hover:border-primary/50 hover:bg-base-50 transition-all">
+                                    <input type="checkbox" name="auto_analysis" class="toggle toggle-primary" 
+                                           {% if ai_settings and ai_settings.auto_analysis %}checked{% endif %}>
+                                    <div>
+                                        <span class="label-text font-semibold block">启用自动分析</span>
+                                        <span class="label-text-alt text-base-content/50">自动执行AI分析任务</span>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label cursor-pointer justify-start gap-4 p-3 border border-base-200 rounded-lg hover:border-primary/50 hover:bg-base-50 transition-all">
+                                    <input type="checkbox" name="verbose_logging" class="toggle toggle-primary" 
+                                           {% if ai_settings and ai_settings.verbose_logging %}checked{% endif %}>
+                                    <div>
+                                        <span class="label-text font-semibold block">启用详细日志</span>
+                                        <span class="label-text-alt text-base-content/50">记录详细的AI分析过程</span>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label cursor-pointer justify-start gap-4 p-3 border border-base-200 rounded-lg hover:border-primary/50 hover:bg-base-50 transition-all">
+                                    <input type="checkbox" name="enable_fallback" class="toggle toggle-primary" 
+                                           {% if ai_settings and ai_settings.enable_fallback %}checked{% endif %}>
+                                    <div>
+                                        <span class="label-text font-semibold block">启用备用模型</span>
+                                        <span class="label-text-alt text-base-content/50">主模型失败时自动切换</span>
+                                    </div>
+                                </label>
+                            </div>
+                            
+                            <div class="form-control">
+                                <label class="label cursor-pointer justify-start gap-4 p-3 border border-base-200 rounded-lg hover:border-primary/50 hover:bg-base-50 transition-all">
+                                    <input type="checkbox" name="enable_rate_limiting" class="toggle toggle-primary" 
+                                           {% if ai_settings and ai_settings.enable_rate_limiting %}checked{% endif %}>
+                                    <div>
+                                        <span class="label-text font-semibold block">启用速率限制</span>
+                                        <span class="label-text-alt text-base-content/50">限制API调用频率</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="card-actions justify-end pt-4 border-t border-base-200">
+                            <button type="submit" class="btn btn-primary gap-2">
+                                <i class="fas fa-save"></i> 保存AI设置
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Column: Stats -->
+        <div class="lg:col-span-1">
+            <div class="card bg-base-100 shadow-xl border border-base-200 sticky top-8 animate-fade-in-up" style="animation-delay: 0.2s;">
+                <div class="card-body p-6">
+                    <div class="flex items-center gap-3 mb-6 pb-4 border-b border-base-200">
+                        <div class="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center text-accent">
+                            <i class="fas fa-chart-line text-lg"></i>
+                        </div>
+                        <div>
+                            <h2 class="card-title text-base-content">API使用统计</h2>
+                            <p class="text-xs text-base-content/60">本月API调用概览</p>
+                        </div>
+                    </div>
+                    
+                    <div class="space-y-6">
+                        <div class="stat bg-base-50 rounded-xl border border-base-200 p-4 transition-all hover:shadow-md">
+                            <div class="stat-figure text-primary">
+                                <div class="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                                    <i class="fas fa-cloud-upload-alt"></i>
+                                </div>
+                            </div>
+                            <div class="stat-title text-xs uppercase tracking-wider opacity-60">本月API调用</div>
+                            <div class="stat-value text-primary text-2xl mt-1">{{ api_stats.monthly_calls if api_stats else 0 }}</div>
+                            <div class="stat-desc">次调用</div>
+                        </div>
+                        
+                        <div class="stat bg-base-50 rounded-xl border border-base-200 p-4 transition-all hover:shadow-md">
+                            <div class="stat-figure text-success">
+                                <div class="w-10 h-10 rounded-full bg-success/10 flex items-center justify-center">
+                                    <i class="fas fa-check-circle"></i>
+                                </div>
+                            </div>
+                            <div class="stat-title text-xs uppercase tracking-wider opacity-60">成功率</div>
+                            <div class="stat-value text-success text-2xl mt-1">{{ api_stats.success_rate if api_stats else 0 }}%</div>
+                            <div class="stat-desc">成功调用比例</div>
+                        </div>
+                        
+                        <div class="stat bg-base-50 rounded-xl border border-base-200 p-4 transition-all hover:shadow-md">
+                            <div class="stat-figure text-secondary">
+                                <div class="w-10 h-10 rounded-full bg-secondary/10 flex items-center justify-center">
+                                    <i class="fas fa-tachometer-alt"></i>
+                                </div>
+                            </div>
+                            <div class="stat-title text-xs uppercase tracking-wider opacity-60">平均响应时间</div>
+                            <div class="stat-value text-secondary text-2xl mt-1">{{ api_stats.avg_response_time if api_stats else 0 }}</div>
+                            <div class="stat-desc">毫秒</div>
+                        </div>
+                    </div>
+                    
+                    <div class="divider text-xs text-base-content/40">系统提示</div>
+                    
+                    <div class="alert alert-info bg-info/10 border-info/20 text-xs">
+                        <i class="fas fa-info-circle text-info"></i>
+                        <span>API调用费用由各服务提供商单独结算，请留意您的账户余额。</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 切换密码可见性
+    function togglePasswordVisibility(inputId) {
+        const input = document.getElementById(inputId);
+        const icon = input.nextElementSibling.querySelector('i');
+        
+        if (input.type === 'password') {
+            input.type = 'text';
+            icon.classList.remove('fa-eye');
+            icon.classList.add('fa-eye-slash');
+        } else {
+            input.type = 'password';
+            icon.classList.remove('fa-eye-slash');
+            icon.classList.add('fa-eye');
+        }
+    }
+    
+    // API密钥表单提交
+    document.getElementById('api-keys-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData.entries());
+        
+        // 获取CSRF token
+        const csrfToken = document.getElementById('csrf-token').value;
+        
+        fetch('/admin/ai-settings/api-keys', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification('API密钥保存成功', 'success');
+            } else {
+                showNotification('保存失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error saving API keys:', error);
+            showNotification('保存失败', 'error');
+        });
+    });
+    
+    // AI设置表单提交
+    document.getElementById('ai-settings-form').addEventListener('submit', function(e) {
+        e.preventDefault();
+        
+        const formData = new FormData(this);
+        const data = Object.fromEntries(formData.entries());
+        
+        // 转换数据类型
+        data.default_temperature = parseFloat(data.default_temperature);
+        data.default_frequency = parseInt(data.default_frequency);
+        data.max_concurrent_analysis = parseInt(data.max_concurrent_analysis);
+        data.auto_analysis = data.auto_analysis === 'on';
+        data.verbose_logging = data.verbose_logging === 'on';
+        data.enable_fallback = data.enable_fallback === 'on';
+        data.enable_rate_limiting = data.enable_rate_limiting === 'on';
+        
+        // 获取CSRF token
+        const csrfToken = document.getElementById('csrf-token').value;
+        
+        fetch('/admin/ai-settings/ai-config', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification('AI设置保存成功', 'success');
+            } else {
+                showNotification('保存失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error saving AI settings:', error);
+            showNotification('保存失败', 'error');
+        });
+    });
+    
+    // 显示通知
+    function showNotification(message, type) {
+        // 创建通知元素
+        const toast = document.createElement('div');
+        toast.className = `toast toast-end z-50`;
+        toast.innerHTML = `
+            <div class="alert alert-${type === 'success' ? 'success' : 'error'}">
+                <span>${message}</span>
+            </div>
+        `;
+        
+        // 添加到页面
+        document.body.appendChild(toast);
+        
+        // 3秒后移除
+        setTimeout(() => {
+            toast.remove();
+        }, 3000);
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,217 @@
+{% extends "admin/base.html" %}
+
+{% block title %}实时日志 - 管理员后台{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-3xl font-bold text-base-content">实时日志</h1>
+        <div class="flex items-center space-x-4">
+            <div class="text-sm text-base-content/70">
+                <span id="lastUpdate" class="bg-gray-100 text-base-content px-3 py-1 rounded-full">最后更新: {{ current_time }}</span>
+            </div>
+            <div class="flex items-center space-x-2">
+                <span class="text-sm text-base-content/50">刷新间隔:</span>
+                <div class="relative">
+                    <select id="refreshInterval" class="bg-base-100 border border-base-300 rounded-md px-3 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="0">关闭</option>
+                        <option value="5000" selected>5秒</option>
+                        <option value="10000">10秒</option>
+                        <option value="30000">30秒</option>
+                        <option value="60000">1分钟</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="bg-base-100 rounded-lg shadow-md overflow-hidden">
+        <div class="px-6 py-4 border-b border-base-200 flex justify-between items-center">
+            <div class="flex items-center space-x-4">
+                <div class="flex items-center space-x-2">
+                    <span class="text-sm text-base-content/50">日志级别:</span>
+                    <select id="logLevel" class="bg-base-100 border border-base-300 rounded-md px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <option value="ALL">全部</option>
+                        <option value="INFO">信息</option>
+                        <option value="WARNING">警告</option>
+                        <option value="ERROR">错误</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2">
+                <button id="refreshBtn" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors text-sm">
+                    <i class="fas fa-sync-alt mr-2"></i>刷新
+                </button>
+                <button id="clearBtn" class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 transition-colors text-sm">
+                    <i class="fas fa-trash mr-2"></i>清空
+                </button>
+            </div>
+        </div>
+        <div class="p-6">
+            <div id="logContainer" class="bg-gray-900 text-green-400 font-mono text-sm rounded-lg p-4 h-[32rem] overflow-y-auto"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+let refreshTimer = null;
+
+function updateLastUpdateTime() {
+    const el = document.getElementById('lastUpdate');
+    if (!el) return;
+    const now = new Date();
+    el.textContent = '最后更新: ' + now.toLocaleTimeString();
+}
+
+function getSelectedLogLevel() {
+    const el = document.getElementById('logLevel');
+    return el ? el.value : 'ALL';
+}
+
+function renderLogs(logs) {
+    const container = document.getElementById('logContainer');
+    if (!container) return;
+
+    container.innerHTML = '';
+    (logs || []).forEach(log => {
+        const level = (log && log.level) || 'INFO';
+        const timestamp = (log && log.timestamp) || '';
+        const message = (log && log.message) || '';
+
+        const levelClass = level === 'ERROR'
+            ? 'text-red-400'
+            : level === 'WARNING'
+                ? 'text-yellow-400'
+                : 'text-green-400';
+
+        const row = document.createElement('div');
+        row.className = 'mb-1';
+        row.innerHTML = `
+            <span class="text-gray-400">[${timestamp}]</span>
+            <span class="${levelClass}">${level}:</span>
+            <span>${message}</span>
+        `;
+        container.appendChild(row);
+    });
+
+    container.scrollTop = 0;
+}
+
+function refreshLogs() {
+    const level = encodeURIComponent(getSelectedLogLevel());
+    return fetch(`/api/admin/system-logs?level=${level}`, {
+        credentials: 'include',
+        headers: {
+            'Accept': 'application/json'
+        }
+    })
+        .then(response => {
+            if (response.status === 401) {
+                window.location.href = '/admin/login';
+                throw new Error('需要管理员权限');
+            }
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                window.location.reload();
+                throw new Error('响应不是JSON');
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (!data || !data.success) {
+                throw new Error((data && data.message) || '获取日志失败');
+            }
+            renderLogs(data.logs);
+            updateLastUpdateTime();
+        });
+}
+
+function clearLogs() {
+    if (!confirm('确定要清空日志吗？')) {
+        return;
+    }
+    fetch('/api/admin/clear-logs', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRFToken': '{{ csrf_token() }}'
+        }
+    })
+    .then(response => {
+        if (response.status === 401) {
+            window.location.href = '/admin/login';
+            throw new Error('需要管理员权限');
+        }
+        const contentType = response.headers.get('content-type') || '';
+        if (!contentType.includes('application/json')) {
+            window.location.reload();
+            throw new Error('响应不是JSON');
+        }
+        return response.json();
+    })
+    .then(data => {
+        if (!data || !data.success) {
+            throw new Error((data && data.message) || '清空日志失败');
+        }
+        renderLogs([]);
+        updateLastUpdateTime();
+    })
+    .catch(() => {
+        alert('清空日志失败');
+    });
+}
+
+function startAutoRefresh() {
+    stopAutoRefresh();
+    const el = document.getElementById('refreshInterval');
+    const interval = el ? parseInt(el.value, 10) : 0;
+    if (!interval || interval <= 0) {
+        return;
+    }
+    refreshTimer = setInterval(() => {
+        refreshLogs().catch(() => {});
+    }, interval);
+}
+
+function stopAutoRefresh() {
+    if (refreshTimer) {
+        clearInterval(refreshTimer);
+        refreshTimer = null;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const refreshBtn = document.getElementById('refreshBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const logLevel = document.getElementById('logLevel');
+    const refreshInterval = document.getElementById('refreshInterval');
+
+    if (refreshBtn) {
+        refreshBtn.addEventListener('click', function() {
+            refreshLogs().catch(() => {
+                alert('刷新日志失败');
+            });
+        });
+    }
+    if (clearBtn) {
+        clearBtn.addEventListener('click', clearLogs);
+    }
+    if (logLevel) {
+        logLevel.addEventListener('change', function() {
+            refreshLogs().catch(() => {});
+        });
+    }
+    if (refreshInterval) {
+        refreshInterval.addEventListener('change', startAutoRefresh);
+    }
+
+    refreshLogs().catch(() => {});
+    startAutoRefresh();
+});
+
+window.addEventListener('beforeunload', function() {
+    stopAutoRefresh();
+});
+</script>
+{% endblock %}

@@ -1,0 +1,614 @@
+{% extends "admin/base.html" %}
+
+{% block title %}缓存管理 - 管理员后台{% endblock %}
+
+{% block content %}
+<div class="container mx-auto px-4 py-8">
+    <div class="flex justify-between items-center mb-6">
+        <h1 class="text-3xl font-bold text-base-content">缓存管理</h1>
+        <div class="flex items-center space-x-4">
+            <div class="text-sm text-base-content/70">
+                <span id="redisStatus" class="bg-gray-100 text-base-content px-3 py-1 rounded-full">连接状态: 检查中...</span>
+                <span id="lastUpdate" class="bg-blue-100 text-blue-800 px-3 py-1 rounded-full ml-2">最后更新: {{ current_time }}</span>
+            </div>
+            <div class="flex space-x-2">
+                <button onclick="refreshCacheStats()" class="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 transition-colors flex items-center">
+                    <i class="fas fa-sync-alt mr-2"></i>刷新
+                </button>
+                <button onclick="clearAllCache()" class="bg-red-600 text-white px-4 py-2 rounded-md hover:bg-red-700 transition-colors flex items-center">
+                    <i class="fas fa-trash mr-2"></i>清空缓存
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Redis连接状态 -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <!-- Redis连接信息 -->
+        <div class="bg-base-100 rounded-lg shadow-md p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold text-base-content">Redis连接状态</h3>
+                <div class="flex items-center">
+                    <div id="redisStatusDot" class="w-3 h-3 rounded-full bg-base-2000 mr-2"></div>
+                    <span id="redisStatusText" class="text-sm text-base-content/70">检查中...</span>
+                </div>
+            </div>
+            <div class="space-y-2 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-base-content/70">服务器地址:</span>
+                    <span id="redisHost" class="font-medium">-</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-base-content/70">端口:</span>
+                    <span id="redisPort" class="font-medium">-</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-base-content/70">数据库:</span>
+                    <span id="redisDb" class="font-medium">-</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-base-content/70">连接时间:</span>
+                    <span id="redisUptime" class="font-medium">-</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 缓存命中率 -->
+        <div class="bg-base-100 rounded-lg shadow-md p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold text-base-content">缓存命中率</h3>
+                <div class="text-sm text-base-content/50">实时</div>
+            </div>
+            <div class="text-center">
+                <div class="relative inline-block">
+                    <svg class="w-32 h-32" viewBox="0 0 36 36">
+                        <path d="M18 2.0845
+                            a 15.9155 15.9155 0 0 1 0 31.831
+                            a 15.9155 15.9155 0 0 1 0 -31.831"
+                            fill="none"
+                            stroke="#eee"
+                            stroke-width="3"/>
+                        <path id="hitRateCircle" d="M18 2.0845
+                            a 15.9155 15.9155 0 0 1 0 31.831
+                            a 15.9155 15.9155 0 0 1 0 -31.831"
+                            fill="none"
+                            stroke="#10B981"
+                            stroke-width="3"
+                            stroke-dasharray="0, 100"/>
+                        <text x="18" y="20.5" text-anchor="middle" font-size="8" fill="#374151" id="hitRateText">0%</text>
+                    </svg>
+                </div>
+                <div class="mt-4 text-sm text-base-content/70">
+                    <div class="flex justify-between">
+                        <span>命中次数:</span>
+                        <span id="hitCount" class="font-medium">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>未命中次数:</span>
+                        <span id="missCount" class="font-medium">0</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 缓存操作统计 -->
+        <div class="bg-base-100 rounded-lg shadow-md p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold text-base-content">操作统计</h3>
+                <div class="text-sm text-base-content/50">累计</div>
+            </div>
+            <div class="space-y-3">
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-base-content/70">设置操作:</span>
+                    <span id="setCount" class="text-lg font-bold text-blue-600">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-base-content/70">删除操作:</span>
+                    <span id="deleteCount" class="text-lg font-bold text-red-600">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-base-content/70">错误次数:</span>
+                    <span id="errorCount" class="text-lg font-bold text-orange-600">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-sm text-base-content/70">总操作数:</span>
+                    <span id="totalOperations" class="text-lg font-bold text-base-content">0</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 缓存分析 -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+        <!-- 缓存键分析 -->
+        <div class="bg-base-100 rounded-lg shadow-md overflow-hidden">
+            <div class="px-6 py-4 border-b border-base-200 flex justify-between items-center">
+                <h2 class="text-xl font-semibold text-base-content">缓存键分析</h2>
+                <button onclick="analyzeCache()" class="bg-green-600 text-white px-3 py-1 rounded-md hover:bg-green-700 transition-colors text-sm">
+                    <i class="fas fa-chart-bar mr-1"></i>重新分析
+                </button>
+            </div>
+            <div class="p-6">
+                <div id="cacheAnalysis" class="space-y-4">
+                    <div class="text-center text-base-content/50 py-8">
+                        <i class="fas fa-chart-pie text-4xl mb-2"></i>
+                        <p>点击"重新分析"按钮获取缓存分析数据</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 缓存操作 -->
+        <div class="bg-base-100 rounded-lg shadow-md overflow-hidden">
+            <div class="px-6 py-4 border-b border-base-200">
+                <h2 class="text-xl font-semibold text-base-content">缓存操作</h2>
+            </div>
+            <div class="p-6">
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-base-content mb-2">按模式清除缓存</label>
+                        <div class="flex space-x-2">
+                            <input type="text" id="cachePattern" placeholder="例如: query:*" 
+                                   class="flex-1 border border-base-300 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <button onclick="clearPatternCache()" class="bg-orange-600 text-white px-4 py-2 rounded-md hover:bg-orange-700 transition-colors">
+                                清除
+                            </button>
+                        </div>
+                        <p class="text-xs text-base-content/50 mt-1">支持通配符，如 query:* 清除所有查询缓存</p>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="clearQueryCache()" class="bg-yellow-600 text-white px-4 py-2 rounded-md hover:bg-yellow-700 transition-colors text-sm">
+                            <i class="fas fa-search mr-1"></i>清除查询缓存
+                        </button>
+                        <button onclick="clearUserCache()" class="bg-purple-600 text-white px-4 py-2 rounded-md hover:bg-purple-700 transition-colors text-sm">
+                            <i class="fas fa-users mr-1"></i>清除用户缓存
+                        </button>
+                        <button onclick="clearStrategyCache()" class="bg-indigo-600 text-white px-4 py-2 rounded-md hover:bg-indigo-700 transition-colors text-sm">
+                            <i class="fas fa-cogs mr-1"></i>清除策略缓存
+                        </button>
+                        <button onclick="resetCacheStats()" class="bg-gray-600 text-white px-4 py-2 rounded-md hover:bg-gray-700 transition-colors text-sm">
+                            <i class="fas fa-redo mr-1"></i>重置统计
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 缓存性能图表 -->
+    <div class="bg-base-100 rounded-lg shadow-md overflow-hidden mb-8">
+        <div class="px-6 py-4 border-b border-base-200 flex justify-between items-center">
+            <h2 class="text-xl font-semibold text-base-content">缓存性能趋势</h2>
+            <div class="flex space-x-2">
+                <button onclick="showCacheChart('hit_rate')" class="bg-green-600 text-white px-3 py-1 rounded-md text-sm">命中率</button>
+                <button onclick="showCacheChart('operations')" class="bg-blue-600 text-white px-3 py-1 rounded-md text-sm">操作数</button>
+                <button onclick="showCacheChart('memory')" class="bg-orange-600 text-white px-3 py-1 rounded-md text-sm">内存使用</button>
+            </div>
+        </div>
+        <div class="p-6">
+            <div id="cacheChartContainer" class="h-64 bg-base-200 rounded-lg flex items-center justify-center">
+                <div class="text-center text-base-content/50">
+                    <i class="fas fa-chart-line text-4xl mb-2"></i>
+                    <p>选择要查看的性能指标</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 缓存配置 -->
+    <div class="bg-base-100 rounded-lg shadow-md overflow-hidden">
+        <div class="px-6 py-4 border-b border-base-200">
+            <h2 class="text-xl font-semibold text-base-content">缓存配置</h2>
+        </div>
+        <div class="p-6">
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                    <h3 class="text-lg font-medium text-base-content mb-4">Redis配置</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between">
+                            <span class="text-sm text-base-content/70">默认TTL:</span>
+                            <span id="defaultTtl" class="text-sm font-medium">1800秒</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-base-content/70">连接超时:</span>
+                            <span class="text-sm font-medium">5秒</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-base-content/70">重试机制:</span>
+                            <span class="text-sm font-medium">启用</span>
+                        </div>
+                    </div>
+                </div>
+                <div>
+                    <h3 class="text-lg font-medium text-base-content mb-4">缓存策略</h3>
+                    <div class="space-y-3">
+                        <div class="flex justify-between">
+                            <span class="text-sm text-base-content/70">查询缓存TTL:</span>
+                            <span class="text-sm font-medium">300秒</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-base-content/70">频繁访问阈值:</span>
+                            <span class="text-sm font-medium">10次</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-sm text-base-content/70">自动优化:</span>
+                            <span class="text-sm font-medium">启用</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let cacheChartType = null;
+
+// 更新缓存统计
+function refreshCacheStats() {
+    fetch('/api/admin/cache-stats')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                updateCacheStats(data.stats);
+                updateLastUpdateTime();
+            }
+        })
+        .catch(error => {
+            console.error('Error refreshing cache stats:', error);
+            alert('刷新缓存统计失败');
+        });
+}
+
+// 更新缓存统计显示
+function updateCacheStats(stats) {
+    // 更新Redis连接状态
+    const statusDot = document.getElementById('redisStatusDot');
+    const statusText = document.getElementById('redisStatusText');
+    const statusBadge = document.getElementById('redisStatus');
+    
+    if (stats.is_connected) {
+        statusDot.className = 'w-3 h-3 rounded-full bg-green-500 mr-2';
+        statusText.textContent = '已连接';
+        statusBadge.className = 'bg-green-100 text-green-800 px-3 py-1 rounded-full';
+        statusBadge.textContent = '连接状态: 正常';
+    } else {
+        statusDot.className = 'w-3 h-3 rounded-full bg-red-500 mr-2';
+        statusText.textContent = '未连接';
+        statusBadge.className = 'bg-red-100 text-red-800 px-3 py-1 rounded-full';
+        statusBadge.textContent = '连接状态: 异常';
+    }
+    
+    // 更新连接信息
+    document.getElementById('redisHost').textContent = stats.connection_info.host;
+    document.getElementById('redisPort').textContent = stats.connection_info.port;
+    document.getElementById('redisDb').textContent = stats.connection_info.db;
+    document.getElementById('redisUptime').textContent = '实时';
+    
+    // 更新命中率
+    const hitRate = stats.hit_rate;
+    const hitRateCircle = document.getElementById('hitRateCircle');
+    const hitRateText = document.getElementById('hitRateText');
+    
+    const circumference = 100; // 假设圆周长为100
+    const dashValue = (hitRate / 100) * circumference;
+    hitRateCircle.style.strokeDasharray = `${dashValue}, ${circumference}`;
+    hitRateText.textContent = `${hitRate}%`;
+    
+    // 更新颜色基于命中率
+    if (hitRate >= 80) {
+        hitRateCircle.style.stroke = '#10B981'; // 绿色
+    } else if (hitRate >= 60) {
+        hitRateCircle.style.stroke = '#F59E0B'; // 黄色
+    } else {
+        hitRateCircle.style.stroke = '#EF4444'; // 红色
+    }
+    
+    // 更新统计数字
+    document.getElementById('hitCount').textContent = stats.hits.toLocaleString();
+    document.getElementById('missCount').textContent = stats.misses.toLocaleString();
+    document.getElementById('setCount').textContent = stats.sets.toLocaleString();
+    document.getElementById('deleteCount').textContent = stats.deletes.toLocaleString();
+    document.getElementById('errorCount').textContent = stats.errors.toLocaleString();
+    document.getElementById('totalOperations').textContent = stats.total_operations.toLocaleString();
+}
+
+// 更新最后更新时间
+function updateLastUpdateTime() {
+    const now = new Date();
+    document.getElementById('lastUpdate').textContent = `最后更新: ${now.toLocaleTimeString()}`;
+}
+
+// 清空所有缓存
+function clearAllCache() {
+    if (confirm('确定要清空所有缓存吗？这将删除所有缓存数据。')) {
+        fetch('/api/admin/clear-all-cache', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('所有缓存已清空');
+                refreshCacheStats();
+            } else {
+                alert('清空缓存失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error clearing cache:', error);
+            alert('清空缓存失败');
+        });
+    }
+}
+
+// 按模式清除缓存
+function clearPatternCache() {
+    const pattern = document.getElementById('cachePattern').value.trim();
+    if (!pattern) {
+        alert('请输入缓存模式');
+        return;
+    }
+    
+    if (confirm(`确定要清除匹配模式 "${pattern}" 的缓存吗？`)) {
+        fetch('/api/admin/clear-pattern-cache', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            },
+            body: JSON.stringify({ pattern: pattern })
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(`已清除 ${data.deleted_count} 个缓存项`);
+                document.getElementById('cachePattern').value = '';
+                refreshCacheStats();
+            } else {
+                alert('清除缓存失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error clearing pattern cache:', error);
+            alert('清除缓存失败');
+        });
+    }
+}
+
+// 清除查询缓存
+function clearQueryCache() {
+    if (confirm('确定要清除所有查询缓存吗？')) {
+        fetch('/api/admin/clear-query-cache', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(`已清除 ${data.deleted_count} 个查询缓存项`);
+                refreshCacheStats();
+            } else {
+                alert('清除查询缓存失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error clearing query cache:', error);
+            alert('清除查询缓存失败');
+        });
+    }
+}
+
+// 清除用户缓存
+function clearUserCache() {
+    if (confirm('确定要清除所有用户相关缓存吗？')) {
+        fetch('/api/admin/clear-user-cache', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(`已清除 ${data.deleted_count} 个用户缓存项`);
+                refreshCacheStats();
+            } else {
+                alert('清除用户缓存失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error clearing user cache:', error);
+            alert('清除用户缓存失败');
+        });
+    }
+}
+
+// 清除策略缓存
+function clearStrategyCache() {
+    if (confirm('确定要清除所有策略相关缓存吗？')) {
+        fetch('/api/admin/clear-strategy-cache', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert(`已清除 ${data.deleted_count} 个策略缓存项`);
+                refreshCacheStats();
+            } else {
+                alert('清除策略缓存失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error clearing strategy cache:', error);
+            alert('清除策略缓存失败');
+        });
+    }
+}
+
+// 重置缓存统计
+function resetCacheStats() {
+    if (confirm('确定要重置缓存统计吗？')) {
+        fetch('/api/admin/reset-cache-stats', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token() }}'
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                alert('缓存统计已重置');
+                refreshCacheStats();
+            } else {
+                alert('重置统计失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error resetting cache stats:', error);
+            alert('重置统计失败');
+        });
+    }
+}
+
+// 分析缓存
+function analyzeCache() {
+    fetch('/api/admin/cache-analysis')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                displayCacheAnalysis(data.analysis);
+            } else {
+                alert('缓存分析失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error analyzing cache:', error);
+            alert('缓存分析失败');
+        });
+}
+
+// 显示缓存分析结果
+function displayCacheAnalysis(analysis) {
+    const container = document.getElementById('cacheAnalysis');
+    
+    if (analysis.error) {
+        container.innerHTML = `
+            <div class="text-center text-red-600 py-4">
+                <i class="fas fa-exclamation-triangle text-2xl mb-2"></i>
+                <p>${analysis.error}</p>
+            </div>
+        `;
+        return;
+    }
+    
+    let html = `
+        <div class="grid grid-cols-2 gap-4 mb-4">
+            <div class="bg-blue-500/10 p-3 rounded-lg">
+                <div class="text-sm text-blue-600">总键数</div>
+                <div class="text-2xl font-bold text-blue-800">${analysis.total_keys}</div>
+            </div>
+            <div class="bg-green-500/10 p-3 rounded-lg">
+                <div class="text-sm text-green-600">内存使用</div>
+                <div class="text-lg font-bold text-green-800">${analysis.memory_usage}</div>
+            </div>
+        </div>
+    `;
+    
+    if (analysis.key_patterns && Object.keys(analysis.key_patterns).length > 0) {
+        html += '<div class="border-t pt-4"><h4 class="font-medium text-base-content mb-3">键模式分布</h4>';
+        
+        for (const [pattern, count] of Object.entries(analysis.key_patterns)) {
+            const percentage = (count / analysis.total_keys * 100).toFixed(1);
+            html += `
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm text-base-content/70">${pattern}</span>
+                    <div class="flex items-center space-x-2">
+                        <div class="w-24 bg-gray-200 rounded-full h-2">
+                            <div class="bg-blue-600 h-2 rounded-full" style="width: ${percentage}%"></div>
+                        </div>
+                        <span class="text-sm font-medium">${count} (${percentage}%)</span>
+                    </div>
+                </div>
+            `;
+        }
+        html += '</div>';
+    }
+    
+    html += `<div class="text-xs text-base-content/50 text-right mt-4">分析时间: ${new Date(analysis.analysis_time).toLocaleString()}</div>`;
+    
+    container.innerHTML = html;
+}
+
+// 显示缓存图表
+function showCacheChart(type) {
+    cacheChartType = type;
+    const container = document.getElementById('cacheChartContainer');
+    
+    // 模拟图表数据
+    const labels = ['10:00', '10:05', '10:10', '10:15', '10:20', '10:25', '10:30'];
+    let data = [];
+    let title = '';
+    let color = '';
+    
+    switch(type) {
+        case 'hit_rate':
+            title = '缓存命中率趋势';
+            color = '#10B981';
+            data = [65, 70, 75, 80, 78, 82, 85];
+            break;
+        case 'operations':
+            title = '缓存操作数趋势';
+            color = '#3B82F6';
+            data = [120, 150, 180, 200, 170, 190, 210];
+            break;
+        case 'memory':
+            title = '内存使用趋势';
+            color = '#F59E0B';
+            data = [45, 50, 55, 60, 58, 62, 65];
+            break;
+    }
+    
+    // 简单的SVG图表实现
+    const svg = `
+        <svg width="100%" height="100%" viewBox="0 0 600 200" class="bg-base-200 rounded-lg">
+            <text x="300" y="20" text-anchor="middle" font-family="Arial" font-size="14" fill="#374151">${title}</text>
+            <polyline points="${labels.map((_, i) => `${50 + i * 80},${180 - data[i] * 1.5}`).join(' ')}" 
+                     fill="none" stroke="${color}" stroke-width="2"/>
+            ${data.map((value, i) => `
+                <circle cx="${50 + i * 80}" cy="${180 - value * 1.5}" r="3" fill="${color}"/>
+                <text x="${50 + i * 80}" y="195" text-anchor="middle" font-family="Arial" font-size="10" fill="#6B7280">${labels[i]}</text>
+                <text x="${50 + i * 80}" y="${170 - value * 1.5}" text-anchor="middle" font-family="Arial" font-size="10" fill="#374151">${value}${type === 'hit_rate' ? '%' : ''}</text>
+            `).join('')}
+        </svg>
+    `;
+    
+    container.innerHTML = svg;
+}
+
+// 页面加载完成后初始化
+document.addEventListener('DOMContentLoaded', function() {
+    // 初始加载缓存统计
+    refreshCacheStats();
+    
+    // 初始加载缓存分析
+    analyzeCache();
+    
+    // 设置自动刷新（每30秒）
+    setInterval(refreshCacheStats, 30000);
+});
+</script>
+{% endblock %}

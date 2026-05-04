@@ -1,0 +1,808 @@
+{% extends "admin/base.html" %}
+
+{% block title %}策略类型管理{% endblock %}
+
+{% block content %}
+<!-- CSRF Token -->
+<input type="hidden" id="csrf-token" value="{{ csrf_token() }}">
+<div class="container mx-auto px-4 py-8">
+    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+        <div class="flex items-center gap-3">
+            <div class="p-3 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-xl shadow-lg text-white">
+                <i class="fas fa-layer-group text-2xl"></i>
+            </div>
+            <div>
+                <h1 class="text-3xl font-bold text-base-content">策略类型管理</h1>
+                <p class="text-base-content/70 mt-1">管理系统中可用的交易策略类型模板</p>
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button onclick="showImportModal()" class="btn btn-success gap-2 shadow-sm hover:shadow-md transition-all">
+                <i class="fas fa-file-import"></i>导入
+            </button>
+            <button onclick="exportStrategyTypes()" class="btn btn-info gap-2 shadow-sm hover:shadow-md transition-all text-white">
+                <i class="fas fa-file-export"></i>导出
+            </button>
+            <button onclick="showHotUpdateModal()" class="btn btn-secondary gap-2 shadow-sm hover:shadow-md transition-all">
+                <i class="fas fa-sync-alt"></i>热更新
+            </button>
+            <button onclick="showCacheStatus()" class="btn btn-accent gap-2 shadow-sm hover:shadow-md transition-all text-white">
+                <i class="fas fa-database"></i>缓存状态
+            </button>
+            <a href="{{ url_for('admin_edit_strategy_type', type_id=0) }}" class="btn btn-primary gap-2 shadow-md hover:shadow-lg transition-all">
+                <i class="fas fa-plus"></i>添加策略类型
+            </a>
+        </div>
+    </div>
+    
+    <!-- 策略类型列表 -->
+    <div class="card bg-base-100 shadow-xl border border-gray-100">
+        <div class="card-body p-0">
+            {% if strategy_types %}
+            <div class="overflow-x-auto">
+                <table class="table w-full">
+                    <thead>
+                        <tr class="bg-base-200 border-b border-gray-100">
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">ID</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">类型名称</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">状态</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">描述</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">创建时间</th>
+                            <th class="px-6 py-4 text-left text-xs font-semibold text-base-content/50 uppercase tracking-wider">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        {% for type in strategy_types %}
+                        {% set desc = type.description.split('\n\n--- 策略代码 ---\n')[0] if type.description and '\n\n--- 策略代码 ---\n' in type.description else type.description %}
+                        <tr class="hover:bg-blue-500/10/30 transition-colors duration-200 group">
+                            <td class="px-6 py-4 whitespace-nowrap text-sm font-mono text-base-content/50">#{{ type.id }}</td>
+                            <td class="px-6 py-4">
+                                <div class="flex items-center gap-3">
+                                    <div class="avatar placeholder">
+                                        <div class="bg-blue-100 text-blue-600 rounded-lg w-10 h-10 shadow-sm group-hover:scale-110 transition-transform">
+                                            <span class="text-lg font-bold">{{ type.name[:1] }}</span>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div class="font-bold text-base-content">{{ type.name }}</div>
+                                        {% if type.is_builtin %}
+                                        <div class="badge badge-xs badge-info badge-outline mt-1">内置</div>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                {% if type.is_active %}
+                                <div class="badge badge-success gap-1 pl-1.5 pr-2 py-3 shadow-sm">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-base-100"></div>
+                                    启用
+                                </div>
+                                {% else %}
+                                <div class="badge badge-error gap-1 pl-1.5 pr-2 py-3 shadow-sm">
+                                    <div class="w-1.5 h-1.5 rounded-full bg-base-100"></div>
+                                    禁用
+                                </div>
+                                {% endif %}
+                            </td>
+                            <td class="px-6 py-4 text-sm text-base-content/70 max-w-xs truncate" title="{{ desc }}">
+                                {{ desc or '-' }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-base-content/50">
+                                <div class="flex items-center gap-2">
+                                    <i class="far fa-clock text-xs"></i>
+                                    {{ type.created_at.strftime('%Y-%m-%d %H:%M') }}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center gap-2 opacity-80 group-hover:opacity-100 transition-opacity">
+                                    <textarea id="code-{{ type.id }}" class="hidden">{{ type.code }}</textarea>
+                                    <button type="button" 
+                                            data-id="{{ type.id }}" 
+                                            data-name="{{ type.name }}" 
+                                            onclick="showCode(this.dataset.id, this.dataset.name)" 
+                                            class="btn btn-sm btn-square btn-ghost text-info tooltip" 
+                                            data-tip="查看代码">
+                                        <i class="fas fa-code"></i>
+                                    </button>
+                                    <button type="button" 
+                                            data-id="{{ type.id }}" 
+                                            data-active="{{ 'true' if type.is_active else 'false' }}"
+                                            onclick="toggleStrategyType(this.dataset.id, this.dataset.active === 'true')" 
+                                            class="btn btn-sm btn-square btn-ghost {{ 'text-error' if type.is_active else 'text-success' }} tooltip" 
+                                            data-tip="{{ '禁用' if type.is_active else '启用' }}">
+                                        <i class="fas {{ 'fa-ban' if type.is_active else 'fa-check-circle' }}"></i>
+                                    </button>
+                                    <a href="{{ url_for('admin_edit_strategy_type', type_id=type.id) }}" 
+                                       class="btn btn-sm btn-square btn-ghost text-primary tooltip" 
+                                       data-tip="编辑">
+                                        <i class="fas fa-edit"></i>
+                                    </a>
+                                    <button type="button" 
+                                            class="btn btn-sm btn-square btn-ghost text-error tooltip" 
+                                            data-tip="删除"
+                                            data-action="delete-type" 
+                                            data-type-id="{{ type.id }}">
+                                        <i class="fas fa-trash-alt"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="text-center py-12">
+                <i class="fas fa-inbox text-4xl text-base-content/30 mb-4"></i>
+                <h3 class="text-lg font-medium text-base-content mb-2">暂无策略类型</h3>
+                <p class="text-base-content/50 mb-4">您还没有创建任何策略类型</p>
+                <a href="{{ url_for('admin_edit_strategy_type', type_id=0) }}" class="btn btn-primary">
+                    <i class="fas fa-plus mr-2"></i>创建第一个策略类型
+                </a>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 删除确认模态框 -->
+<div id="deleteModal" class="modal">
+    <div class="modal-box">
+        <h3 class="font-bold text-lg">确认删除</h3>
+        <p class="py-4">您确定要删除这个策略类型吗？此操作不可撤销。</p>
+        <div class="modal-action">
+            <button class="btn btn-outline" onclick="closeDeleteModal()">取消</button>
+            <button class="btn btn-error" id="confirmDeleteBtn">确认删除</button>
+        </div>
+    </div>
+</div>
+
+<!-- 热更新模态框 -->
+<div id="hotUpdateModal" class="modal">
+    <div class="modal-box max-w-md">
+        <h3 class="font-bold text-lg mb-4">策略类型热更新</h3>
+        <div class="form-control">
+            <label class="label">
+                <span class="label-text">操作类型</span>
+            </label>
+            <select id="hotUpdateAction" class="select select-bordered">
+                <option value="add">添加策略类型</option>
+                <option value="update">更新策略类型</option>
+                <option value="delete">删除策略类型</option>
+                <option value="reload">重新加载</option>
+            </select>
+        </div>
+        
+        <div id="hotUpdateForm" class="mt-4">
+            <div class="form-control">
+                <label class="label">
+                    <span class="label-text">类型名称</span>
+                </label>
+                <input type="text" id="hotUpdateName" class="input input-bordered" placeholder="策略类型名称">
+            </div>
+            
+            <div class="form-control mt-2">
+                <label class="label">
+                    <span class="label-text">描述</span>
+                </label>
+                <textarea id="hotUpdateDescription" class="textarea textarea-bordered" placeholder="策略类型描述"></textarea>
+            </div>
+            
+            <div class="form-control mt-2" id="hotUpdateIdGroup" style="display: none;">
+                <label class="label">
+                    <span class="label-text">类型ID</span>
+                </label>
+                <input type="number" id="hotUpdateId" class="input input-bordered" placeholder="策略类型ID">
+            </div>
+            
+            <div class="form-control mt-2" id="hotUpdateForceGroup" style="display: none;">
+                <label class="label cursor-pointer">
+                    <span class="label-text">强制删除（即使正在使用）</span>
+                    <input type="checkbox" id="hotUpdateForce" class="checkbox">
+                </label>
+            </div>
+        </div>
+        
+        <div class="modal-action">
+            <button class="btn btn-outline" onclick="closeHotUpdateModal()">取消</button>
+            <button class="btn btn-primary" id="confirmHotUpdateBtn">执行更新</button>
+        </div>
+    </div>
+</div>
+
+<!-- 导入模态框 -->
+<div id="importModal" class="modal">
+    <div class="modal-box">
+        <h3 class="font-bold text-lg mb-4">导入策略类型</h3>
+        <div class="form-control">
+            <label class="label">
+                <span class="label-text">选择JSON文件</span>
+            </label>
+            <input type="file" id="importFile" class="file-input file-input-bordered w-full" accept=".json">
+        </div>
+        <div class="modal-action mt-4">
+            <button class="btn btn-outline" onclick="closeImportModal()">取消</button>
+            <button class="btn btn-success" onclick="importStrategyTypes()">导入</button>
+        </div>
+    </div>
+</div>
+
+<!-- 缓存状态模态框 -->
+<div id="cacheStatusModal" class="modal">
+    <div class="modal-box">
+        <h3 class="font-bold text-lg mb-4">缓存状态</h3>
+        <div id="cacheStatusContent">
+            <div class="loading loading-spinner loading-lg"></div>
+        </div>
+        <div class="modal-action">
+            <button class="btn btn-outline" onclick="closeCacheStatusModal()">关闭</button>
+            <button class="btn btn-primary" onclick="refreshCache()">刷新缓存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 缓存状态模态框 -->
+<div id="cacheStatusModal" class="modal">
+    <div class="modal-box">
+        <h3 class="font-bold text-lg mb-4">缓存状态</h3>
+        <div id="cacheStatusContent">
+            <div class="loading loading-spinner loading-lg"></div>
+        </div>
+        <div class="modal-action">
+            <button class="btn btn-outline" onclick="closeCacheStatusModal()">关闭</button>
+            <button class="btn btn-primary" onclick="refreshCache()">刷新缓存</button>
+        </div>
+    </div>
+</div>
+
+<!-- 代码查看模态框 -->
+<div id="codeModal" class="modal">
+    <div class="modal-box w-11/12 max-w-5xl">
+        <h3 class="font-bold text-lg mb-4" id="codeModalTitle">策略代码</h3>
+        <div class="mockup-code bg-base-300 text-base-content overflow-auto max-h-[70vh]">
+            <pre><code id="codeModalContent"></code></pre>
+        </div>
+        <div class="modal-action">
+            <button class="btn btn-outline" onclick="closeCodeModal()">关闭</button>
+            <button class="btn btn-primary" onclick="copyCode()">复制</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 代码查看相关
+    function showCode(id, name) {
+        const code = document.getElementById('code-' + id).value;
+        document.getElementById('codeModalTitle').innerText = name + ' 策略代码';
+        document.getElementById('codeModalContent').textContent = code;
+        document.getElementById('codeModal').classList.add('modal-open');
+    }
+
+    function toggleStrategyType(id, currentStatus) {
+        const action = currentStatus ? '禁用' : '启用';
+        if (!confirm(`确定要${action}这个策略类型吗？`)) {
+            return;
+        }
+        
+        const csrfToken = document.getElementById('csrf-token').value;
+        fetch(`/admin/strategy-types/toggle/${id}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                showNotification(data.message, 'success');
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            } else {
+                showNotification(data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showNotification('操作失败', 'error');
+        });
+    }
+
+    function closeCodeModal() {
+        document.getElementById('codeModal').classList.remove('modal-open');
+    }
+
+    function copyCode() {
+        const code = document.getElementById('codeModalContent').textContent;
+        navigator.clipboard.writeText(code).then(() => {
+            showNotification('代码已复制到剪贴板', 'success');
+        }).catch(err => {
+            showNotification('复制失败: ' + err, 'error');
+        });
+    }
+
+    let typeIdToDelete = null;
+
+    document.addEventListener('click', function(event) {
+        const btn = event.target.closest('[data-action="delete-type"]');
+        if (!btn) return;
+        const id = parseInt(btn.getAttribute('data-type-id'), 10);
+        if (!Number.isNaN(id)) {
+            deleteType(id);
+        }
+    });
+    
+    // 显示删除确认模态框
+    function deleteType(id) {
+        typeIdToDelete = id;
+        document.getElementById('deleteModal').classList.add('modal-open');
+    }
+    
+    // 关闭删除确认模态框
+    function closeDeleteModal() {
+        document.getElementById('deleteModal').classList.remove('modal-open');
+        typeIdToDelete = null;
+    }
+    
+    // 确认删除
+    document.getElementById('confirmDeleteBtn').addEventListener('click', function() {
+        if (!typeIdToDelete) return;
+        
+        const csrfToken = document.getElementById('csrf-token').value;
+        fetch(`/admin/strategy-types/delete/${typeIdToDelete}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => {
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                return response.text().then(() => {
+                    throw new Error('服务器返回非JSON响应');
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            closeDeleteModal();
+            if (data.success) {
+                showNotification('策略类型删除成功', 'success');
+                // 重新加载页面以显示更新后的列表
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            } else {
+                showNotification('删除失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            closeDeleteModal();
+            console.error('Error:', error);
+            showNotification('删除时发生错误', 'error');
+        });
+    });
+    
+    // 显示热更新模态框
+    function showHotUpdateModal() {
+        document.getElementById('hotUpdateModal').classList.add('modal-open');
+    }
+    
+    // 关闭热更新模态框
+    function closeHotUpdateModal() {
+        document.getElementById('hotUpdateModal').classList.remove('modal-open');
+        resetHotUpdateForm();
+    }
+    
+    // 重置热更新表单
+    function resetHotUpdateForm() {
+        document.getElementById('hotUpdateAction').value = 'add';
+        document.getElementById('hotUpdateName').value = '';
+        document.getElementById('hotUpdateDescription').value = '';
+        document.getElementById('hotUpdateId').value = '';
+        document.getElementById('hotUpdateForce').checked = false;
+        updateHotUpdateForm();
+    }
+    
+    // 更新热更新表单显示
+    function updateHotUpdateForm() {
+        const action = document.getElementById('hotUpdateAction').value;
+        const idGroup = document.getElementById('hotUpdateIdGroup');
+        const forceGroup = document.getElementById('hotUpdateForceGroup');
+        const nameGroup = document.getElementById('hotUpdateName').parentElement;
+        const descGroup = document.getElementById('hotUpdateDescription').parentElement;
+        
+        // 重置显示
+        idGroup.style.display = 'none';
+        forceGroup.style.display = 'none';
+        nameGroup.style.display = 'block';
+        descGroup.style.display = 'block';
+        
+        switch(action) {
+            case 'add':
+                // 显示名称和描述
+                break;
+            case 'update':
+                idGroup.style.display = 'block';
+                break;
+            case 'delete':
+                idGroup.style.display = 'block';
+                forceGroup.style.display = 'block';
+                descGroup.style.display = 'none';
+                break;
+            case 'reload':
+                nameGroup.style.display = 'none';
+                descGroup.style.display = 'none';
+                break;
+        }
+    }
+    
+    // 监听操作类型变化
+    document.getElementById('hotUpdateAction').addEventListener('change', updateHotUpdateForm);
+    
+    // 执行热更新
+    document.getElementById('confirmHotUpdateBtn').addEventListener('click', function() {
+        const action = document.getElementById('hotUpdateAction').value;
+        const data = { action };
+        
+        if (action === 'add' || action === 'update') {
+            data.name = document.getElementById('hotUpdateName').value;
+            data.description = document.getElementById('hotUpdateDescription').value;
+        }
+        
+        if (action === 'update' || action === 'delete') {
+            data.id = parseInt(document.getElementById('hotUpdateId').value);
+        }
+        
+        if (action === 'delete') {
+            data.force = document.getElementById('hotUpdateForce').checked;
+        }
+        
+        if ((action === 'add' || action === 'update') && !data.name) {
+            showNotification('策略类型名称不能为空', 'error');
+            return;
+        }
+        
+        if ((action === 'update' || action === 'delete') && !data.id) {
+            showNotification('策略类型ID不能为空', 'error');
+            return;
+        }
+        
+        const csrfToken = document.getElementById('csrf-token').value;
+        fetch('/api/strategy-types/hot-update', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfToken
+            },
+            body: JSON.stringify(data)
+        })
+        .then(response => {
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                return response.text().then(() => {
+                    throw new Error('服务器返回非JSON响应');
+                });
+            }
+            return response.json();
+        })
+        .then(result => {
+            closeHotUpdateModal();
+            if (result.success) {
+                showNotification(result.message, 'success');
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            } else {
+                showNotification(result.message, 'error');
+            }
+        })
+        .catch(error => {
+            closeHotUpdateModal();
+            console.error('Error:', error);
+            showNotification('热更新时发生错误', 'error');
+        });
+    });
+    
+    // 显示导入模态框
+    function showImportModal() {
+        document.getElementById('importModal').classList.add('modal-open');
+    }
+    
+    // 关闭导入模态框
+    function closeImportModal() {
+        document.getElementById('importModal').classList.remove('modal-open');
+    }
+    
+    // 导入策略类型
+    function importStrategyTypes() {
+        const fileInput = document.getElementById('importFile');
+        const file = fileInput.files[0];
+        
+        if (!file) {
+            showNotification('请选择一个JSON文件', 'error');
+            return;
+        }
+        
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        const csrfToken = document.getElementById('csrf-token').value;
+        fetch('/api/strategy-types/import', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            },
+            body: formData
+        })
+        .then(response => {
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                return response.text().then(() => {
+                    throw new Error('服务器返回非JSON响应');
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            closeImportModal();
+            if (data.success) {
+                showNotification(`成功导入 ${data.imported_count} 个策略类型`, 'success');
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            } else {
+                showNotification('导入失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            closeImportModal();
+            console.error('Error:', error);
+            showNotification('导入时发生错误', 'error');
+        });
+    }
+    
+    // 导出策略类型
+    function exportStrategyTypes() {
+        window.location.href = '/api/strategy-types/export';
+    }
+    
+    // 显示缓存状态
+    function showCacheStatus() {
+        document.getElementById('cacheStatusModal').classList.add('modal-open');
+        document.getElementById('cacheStatusContent').innerHTML = '<div class="loading loading-spinner loading-lg"></div>';
+        
+        const csrfToken = document.getElementById('csrf-token').value;
+        fetch('/api/strategy-types/cache-status', {
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+            .then(response => {
+                const contentType = response.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    return response.text().then(() => {
+                        throw new Error('服务器返回非JSON响应');
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    const cache = data.cache_status;
+                    document.getElementById('cacheStatusContent').innerHTML = `
+                        <div class="space-y-4">
+                            <div class="stat">
+                                <div class="stat-title">缓存大小</div>
+                                <div class="stat-value">${cache.cache_size}</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-title">最后更新时间</div>
+                                <div class="stat-value">${new Date(cache.last_update * 1000).toLocaleString()}</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-title">更新间隔</div>
+                                <div class="stat-value">${cache.update_interval} 秒</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-title">监控状态</div>
+                                <div class="stat-value">${cache.is_watching ? '运行中' : '已停止'}</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-title">策略类型</div>
+                                <div class="stat-value">${cache.strategy_types.join(', ')}</div>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    document.getElementById('cacheStatusContent').innerHTML = 
+                        `<div class="alert alert-error">${data.message}</div>`;
+                }
+            })
+            .catch(error => {
+                document.getElementById('cacheStatusContent').innerHTML = 
+                    '<div class="alert alert-error">获取缓存状态失败</div>';
+            });
+    }
+    
+    // 关闭缓存状态模态框
+    function closeCacheStatusModal() {
+        document.getElementById('cacheStatusModal').classList.remove('modal-open');
+    }
+    
+    // 显示导入模态框
+    function showImportModal() {
+        document.getElementById('importModal').classList.add('modal-open');
+    }
+    
+    // 关闭导入模态框
+    function closeImportModal() {
+        document.getElementById('importModal').classList.remove('modal-open');
+    }
+    
+    // 显示导出模态框
+    function showExportModal() {
+        document.getElementById('exportModal').classList.add('modal-open');
+    }
+    
+    // 关闭导出模态框
+    function closeExportModal() {
+        document.getElementById('exportModal').classList.remove('modal-open');
+    }
+    
+    // 导入策略类型
+    function importStrategyTypes() {
+        const fileInput = document.getElementById('importFile');
+        const file = fileInput.files[0];
+        
+        if (!file) {
+            showNotification('请选择一个JSON文件', 'error');
+            return;
+        }
+        
+        // 检查文件类型
+        if (file.type !== 'application/json' && !file.name.endsWith('.json')) {
+            showNotification('请选择一个有效的JSON文件', 'error');
+            return;
+        }
+        
+        // 创建FormData对象
+        const formData = new FormData();
+        formData.append('file', file);
+        
+        // 发送请求
+        const csrfToken = document.getElementById('csrf-token').value;
+        fetch('/api/strategy-types/import', {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': csrfToken
+            },
+            body: formData
+        })
+        .then(response => {
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                return response.text().then(() => {
+                    throw new Error('服务器返回非JSON响应');
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                showNotification(`成功导入 ${data.imported_count} 个策略类型`, 'success');
+                closeImportModal();
+                // 重新加载页面以显示更新后的列表
+                setTimeout(() => {
+                    location.reload();
+                }, 1500);
+            } else {
+                showNotification('导入失败: ' + data.message, 'error');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showNotification('导入时发生错误', 'error');
+        });
+    }
+    
+    // 导出策略类型
+    function exportStrategyTypes() {
+        const csrfToken = document.getElementById('csrf-token').value;
+        // 发送请求
+        fetch('/api/strategy-types/export', {
+            headers: {
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => {
+            if (response.ok) {
+                return response.blob();
+            } else {
+                throw new Error('导出失败');
+            }
+        })
+        .then(blob => {
+            // 创建下载链接
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'strategy_types.json';
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            
+            showNotification('导出成功', 'success');
+            closeExportModal();
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            showNotification('导出时发生错误', 'error');
+        });
+    }
+    
+    // 刷新缓存
+    function refreshCache() {
+        const csrfToken = document.getElementById('csrf-token').value;
+        fetch('/api/strategy-types/refresh-cache', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-CSRFToken': csrfToken
+            }
+        })
+        .then(response => {
+            const contentType = response.headers.get('content-type') || '';
+            if (!contentType.includes('application/json')) {
+                return response.text().then(() => {
+                    throw new Error('服务器返回非JSON响应');
+                });
+            }
+            return response.json();
+        })
+        .then(data => {
+            if (data.success) {
+                showNotification('缓存刷新成功', 'success');
+                closeCacheStatusModal();
+            } else {
+                showNotification(data.message, 'error');
+            }
+        })
+        .catch(error => {
+            showNotification('刷新缓存失败', 'error');
+        });
+    }
+    
+    // 显示通知
+    function showNotification(message, type) {
+        // 创建通知元素
+        const toast = document.createElement('div');
+        toast.className = `toast toast-end z-50`;
+        toast.innerHTML = `
+            <div class="alert alert-${type === 'success' ? 'success' : 'error'}">
+                <span>${message}</span>
+            </div>
+        `;
+        
+        // 添加到页面
+        document.body.appendChild(toast);
+        
+        // 3秒后移除
+        setTimeout(() => {
+            toast.remove();
+        }, 3000);
+    }
+    
+    // 页面加载完成后初始化
+    document.addEventListener('DOMContentLoaded', function() {
+        updateHotUpdateForm();
+    });
+</script>
+{% endblock %}

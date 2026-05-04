@@ -1,0 +1,176 @@
+/* 自定义样式 */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+/* 卡片样式增强 */
+.card-enhanced {
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    border-radius: 12px;
+    overflow: hidden;
+}
+
+.card-enhanced:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+}
+
+/* 按钮动画 */
+.btn-animated {
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.btn-animated:before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.5);
+    transform: translate(-50%, -50%);
+    transition: width 0.6s, height 0.6s;
+}
+
+.btn-animated:hover:before {
+    width: 300px;
+    height: 300px;
+}
+
+/* 表格样式优化 */
+.table-optimized th {
+    background-color: #f8fafc;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+}
+
+.table-optimized tr {
+    transition: background-color 0.2s ease;
+}
+
+.table-optimized tr:hover {
+    background-color: #f1f5f9;
+}
+
+/* 仪表板指标卡片 */
+.metric-card {
+    border-left: 4px solid;
+}
+
+.metric-card.positive {
+    border-left-color: #10b981;
+}
+
+.metric-card.negative {
+    border-left-color: #ef4444;
+}
+
+.metric-card.neutral {
+    border-left-color: #3b82f6;
+}
+
+/* 策略状态指示器 */
+.strategy-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.strategy-status.active {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.strategy-status.inactive {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+.strategy-status.testing {
+    background-color: #ffedd5;
+    color: #9a3412;
+}
+
+/* 交易记录状态 */
+.trade-status {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.trade-status.buy {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.trade-status.sell {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+/* 风险级别指示器 */
+.risk-level {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.risk-level.low {
+    background-color: #dcfce7;
+    color: #166534;
+}
+
+.risk-level.medium {
+    background-color: #ffedd5;
+    color: #9a3412;
+}
+
+.risk-level.high {
+    background-color: #fee2e2;
+    color: #991b1b;
+}
+
+/* 加载动画 */
+.loading-spinner {
+    display: inline-block;
+    width: 20px;
+    height: 20px;
+    border: 3px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: #ffffff;
+    animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* 响应式调整 */
+@media (max-width: 768px) {
+    .metric-grid {
+        grid-template-columns: 1fr;
+    }
+    
+    .action-buttons {
+        flex-direction: column;
+    }
+    
+    .action-buttons .btn {
+        margin-bottom: 0.5rem;
+        width: 100%;
+    }
+}

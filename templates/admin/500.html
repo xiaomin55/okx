@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>服务器错误 - 交易系统管理后台</title>
+    <script src="{{ url_for('static', filename='js/tailwindcss.js') }}"></script>
+    <link href="{{ url_for('static', filename='css/font-awesome.all.min.css') }}" rel="stylesheet">
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+        }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen gradient-bg flex items-center justify-center">
+    <div class="container mx-auto px-4">
+        <div class="max-w-md mx-auto text-center">
+            <!-- 错误图标 -->
+            <div class="mb-8">
+                <div class="w-32 h-32 mx-auto glass-effect rounded-full flex items-center justify-center">
+                    <i class="fas fa-server text-white text-5xl"></i>
+                </div>
+            </div>
+
+            <!-- 错误信息 -->
+            <div class="glass-effect rounded-2xl p-8 mb-8">
+                <h1 class="text-4xl font-bold text-white mb-4">500</h1>
+                <h2 class="text-2xl font-semibold text-white mb-4">服务器内部错误</h2>
+                <p class="text-gray-200 mb-6">
+                    抱歉，服务器遇到了意外错误。
+                    <br>
+                    我们的技术团队已经收到通知，正在紧急处理中。
+                </p>
+                
+                <!-- 错误详情（仅在调试模式下显示） -->
+                {% if config.DEBUG %}
+                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4 text-left">
+                    <p class="text-sm">
+                        <strong>错误时间:</strong> {{ now.strftime('%Y-%m-%d %H:%M:%S') }}<br>
+                        <strong>错误类型:</strong> 服务器内部错误<br>
+                        <strong>建议操作:</strong> 请稍后重试或联系技术支持
+                    </p>
+                </div>
+                {% endif %}
+
+                <!-- 系统状态信息 -->
+                <div class="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded text-left">
+                    <div class="flex items-center gap-2 mb-2">
+                        <i class="fas fa-exclamation-circle"></i>
+                        <span class="font-semibold">系统状态</span>
+                    </div>
+                    <ul class="text-sm space-y-1">
+                        <li>• 数据库连接: <span class="font-semibold">正常</span></li>
+                        <li>• 应用服务: <span class="font-semibold">运行中</span></li>
+                        <li>• 错误处理: <span class="font-semibold">已激活</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="flex flex-col sm:flex-row gap-4 justify-center">
+                <a href="{{ url_for('admin_dashboard') }}" 
+                   class="btn btn-primary btn-lg flex items-center justify-center gap-2">
+                    <i class="fas fa-home"></i>
+                    返回管理首页
+                </a>
+                <button onclick="location.reload()" 
+                        class="btn btn-outline btn-lg text-white border-white hover:bg-base-100 hover:text-red-600 flex items-center justify-center gap-2">
+                    <i class="fas fa-redo"></i>
+                    重新加载
+                </button>
+                <a href="mailto:support@tradingsystem.com" 
+                   class="btn btn-ghost btn-lg text-white hover:bg-base-100 hover:text-red-600 flex items-center justify-center gap-2">
+                    <i class="fas fa-headset"></i>
+                    联系支持
+                </a>
+            </div>
+
+            <!-- 技术支持信息 -->
+            <div class="mt-8 text-center">
+                <div class="glass-effect rounded-lg p-4">
+                    <h3 class="text-white font-semibold mb-2">技术支持</h3>
+                    <p class="text-gray-300 text-sm mb-2">
+                        如果问题持续存在，请通过以下方式联系我们：
+                    </p>
+                    <div class="flex flex-col sm:flex-row gap-4 justify-center text-sm">
+                        <div class="flex items-center gap-2 text-gray-300">
+                            <i class="fas fa-envelope"></i>
+                            <a href="mailto:support@tradingsystem.com" class="hover:text-white hover:underline">
+                                support@tradingsystem.com
+                            </a>
+                        </div>
+                        <div class="flex items-center gap-2 text-gray-300">
+                            <i class="fas fa-phone"></i>
+                            <span>400-123-4567</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DaisyUI CDN -->
+    <link href="{{ url_for('static', filename='css/daisyui.full.min.css') }}" rel="stylesheet">
+    
+    <script>
+        // 添加一些交互效果
+        document.addEventListener('DOMContentLoaded', function() {
+            // 添加按钮悬停效果
+            const buttons = document.querySelectorAll('button, a.btn');
+            buttons.forEach(btn => {
+                btn.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateY(-2px)';
+                    this.style.transition = 'all 0.2s ease';
+                });
+                btn.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateY(0)';
+                });
+            });
+
+            // 添加页面加载动画
+            const mainContent = document.querySelector('.max-w-md');
+            mainContent.style.opacity = '0';
+            mainContent.style.transform = 'translateY(20px)';
+            mainContent.style.transition = 'all 0.5s ease';
+
+            setTimeout(() => {
+                mainContent.style.opacity = '1';
+                mainContent.style.transform = 'translateY(0)';
+            }, 100);
+
+            // 自动重试机制
+            let retryCount = 0;
+            const maxRetries = 3;
+            
+            function autoRetry() {
+                if (retryCount < maxRetries) {
+                    retryCount++;
+                    console.log(`自动重试 ${retryCount}/${maxRetries}...`);
+                    
+                    // 显示重试提示
+                    const retryInfo = document.createElement('div');
+                    retryInfo.className = 'fixed bottom-4 right-4 bg-blue-500 text-white px-4 py-2 rounded-lg shadow-lg';
+                    retryInfo.innerHTML = `
+                        <div class="flex items-center gap-2">
+                            <i class="fas fa-sync-alt animate-spin"></i>
+                            <span>自动重试中... (${retryCount}/${maxRetries})</span>
+                        </div>
+                    `;
+                    document.body.appendChild(retryInfo);
+                    
+                    setTimeout(() => {
+                        retryInfo.remove();
+                        location.reload();
+                    }, 3000);
+                }
+            }
+
+            // 5秒后开始自动重试
+            setTimeout(autoRetry, 5000);
+        });
+    </script>
+</body>
+</html>
