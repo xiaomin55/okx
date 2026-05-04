@@ -1,0 +1,8 @@
+Semail Trading SystemSemail Trading System 是一个基于 Python Flask 构建的轻量级量化交易后端系统。该系统专为加密货币量化交易和自动化脚本执行而设计，提供从市场数据同步、策略管理到真实/模拟盘交易追踪的完整生命周期管理。无论是测试诸如 SMI、G-Channel 等自定义技术指标，还是执行具有连续反向开仓逻辑的短线策略，本系统都能提供稳定、可追溯的基础设施。✨ 核心特性 (Features)全面的订单与交易管理：深度集成主流交易所的订单字段，支持记录交易对、交易所、杠杆倍数、仓位方向（多/空）、订单类型及已实现盈亏（Closed PnL）。  策略管理与灵活配置：支持内置策略与自定义策略的管理，并提供带有软删除功能的策略回收站以保障数据安全 。  模拟交易引擎 (Simulation Mode)：原生支持与实盘数据隔离的模拟环境 ，非常适合在投入实盘前，使用固定虚拟资金（如 $10,000）进行策略验证和回测。  飞书机器人集成 (Feishu Bot Integration)：内置飞书 Webhook 通知模块，支持灵活配置买入、卖出、交易成功或系统异常的实时告警，确保交易动态尽在掌握 。  AI 策略分析预留：策略模型中已预留 AI 分析功能开关及配置字段，为未来引入大模型辅助决策提供底层支持 。  多用户与权限隔离：支持多用户管理，并包含管理员权限（is_admin）控制，满足小型团队或多账户独立运行的需求 。  🛠 技术栈 (Tech Stack)框架: Python, Flask   ORM / 数据库: Flask-SQLAlchemy   数据库迁移: Alembic   前端静态资源: 包含 FontAwesome 字体图标支持 (基于 Webfonts)   🚀 快速开始 (Getting Started)1. 环境准备确保您的系统中已安装 Python 3.8+，并建议使用虚拟环境运行项目。Bash# 创建并激活虚拟环境
+python3 -m venv venv
+source venv/bin/activate  # Windows 用户使用 venv\Scripts\activate
+2. 安装依赖(注：请确保项目根目录下存在 requirements.txt)Bashpip install -r requirements.txt
+3. 数据库初始化与迁移项目使用 Alembic 进行数据库迁移管理 。首次运行或更新模型后，请执行以下命令同步数据库：  Bash# 初始化/升级数据库到最新版本
+flask db upgrade
+历史核心迁移记录：增加管理员权限 (c28b18ec6cc0)   丰富交易订单字段（杠杆、盈亏、手续费等）(856e04aea9c5)   添加飞书机器人配置表 (a1b2c3d4e5f6)   支持模拟交易模式的数据隔离 (086260573418)   4. 运行服务配置好必要的环境变量（如数据库 URI、API Keys 等）后，启动 Flask 服务：Bashflask run --host=0.0.0.0 --port=5000
+🔔 通知配置要启用交易提醒，请在系统后台或数据库的 feishu_bot_config 表中，绑定您的飞书群自定义机器人的 Webhook URL ，并按需开启 enable_buy_alert / enable_sell_alert 等选项 。  📝 架构设计提示在编写具体的交易脚本（如 Pine Script 的本地执行端）对接本系统时，系统逻辑支持反向开仓（Always-in-Market）操作。系统会在收到平仓信号时准确记录平仓收益（Closed PnL），并支持即时创建反向新订单的记录，无需在代码层强制要求资金处于空仓（Zero-position）状态。
